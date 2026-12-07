@@ -50,6 +50,10 @@ jobs:
       - run: npm ci
       - run: npm --prefix backend ci
       - run: npm run check
+      - name: Validate the shared test catalog
+        run: npm run test:catalog:validate
+      - name: Test the catalog parser, validator and report adapters
+        run: npm run test:catalog:unit
       - run: npm run test:unit
         timeout-minutes: 3
       - name: Measure inventory white-box branch coverage
@@ -68,6 +72,10 @@ jobs:
         run: npx playwright install --with-deps chromium
         timeout-minutes: 8
       - run: npm run test:browser
+        timeout-minutes: 5
+      - run: npm run test:catalog -- --design WHITE_BOX
+        timeout-minutes: 3
+      - run: npm run test:catalog -- --design BLACK_BOX
         timeout-minutes: 5
       - name: Verify complete evidence and endpoint coverage
         run: npm run test:evidence
