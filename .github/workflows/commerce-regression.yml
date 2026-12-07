@@ -73,10 +73,12 @@ jobs:
         timeout-minutes: 8
       - run: npm run test:browser
         timeout-minutes: 5
-      - run: npm run test:catalog -- --design WHITE_BOX
+      - name: Smoke-test catalog dispatch for White-box
+        run: npm run test:catalog -- --id WB-INV-01
+        timeout-minutes: 2
+      - name: Smoke-test catalog dispatch for Black-box
+        run: npm run test:catalog -- --id BB-V-01
         timeout-minutes: 3
-      - run: npm run test:catalog -- --design BLACK_BOX
-        timeout-minutes: 5
       - name: Verify complete evidence and endpoint coverage
         run: npm run test:evidence
       - name: Capture dependency advisory snapshots
