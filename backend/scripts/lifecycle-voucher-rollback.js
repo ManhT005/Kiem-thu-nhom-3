@@ -14,7 +14,7 @@ export async function rollbackLifecycleVoucherMigration(connection) {
   await connection.query("DROP TABLE VoucherRedemption, VoucherAudit, UserLifecycleAudit");
   await connection.query("ALTER TABLE users DROP INDEX idx_users_role_status, DROP COLUMN status, DROP COLUMN token_version");
   await connection.query("ALTER TABLE DonHang DROP COLUMN subtotal_before_discount, DROP COLUMN discount_amount, DROP COLUMN voucher_code_snapshot, MODIFY tongTien INT NULL DEFAULT 0");
-  await connection.query(`ALTER TABLE GiamGia DROP CHECK chk_voucher_value, DROP CHECK chk_voucher_money,
+  await connection.query(`ALTER TABLE GiamGia DROP CONSTRAINT chk_voucher_value, DROP CONSTRAINT chk_voucher_money,
     DROP COLUMN code, DROP COLUMN discount_type, DROP COLUMN discount_value, DROP COLUMN minimum_order_amount,
     DROP COLUMN maximum_discount_amount, DROP COLUMN start_at, DROP COLUMN end_at, DROP COLUMN usage_limit,
     DROP COLUMN used_count, DROP COLUMN per_user_limit, DROP COLUMN enabled, DROP COLUMN created_at, DROP COLUMN updated_at`);

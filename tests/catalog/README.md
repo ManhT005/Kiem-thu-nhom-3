@@ -1,45 +1,55 @@
 # Test Case Catalog
 
-`test-cases.csv` is the version-controlled, Excel-compatible execution catalog. It starts with the 49 existing individual cases: 23 White-box Inventory (`WB-INV-01..23`) and 26 Black-box Voucher (`BB-V-01..26`). Their JavaScript suites remain the source of executable assertions; the catalog provides traceability and selective execution.
+`test-cases.csv` is the version-controlled, Excel-compatible specification for the 222 test cases. The original 200 IDs and first seven columns are retained. The appended v2 fields hold requirement links, feature/priority, preconditions, synthetic test data, steps, expected results, execution mode, safe automation specs, active state, and tags.
 
-## Edit workflow
+## Run from Windows CMD
 
-1. Open `test-cases.csv` in Excel (select UTF-8 if prompted).
-2. Add a row with a unique Test Case ID and objective. Keep existing IDs stable.
-3. Save as **CSV UTF-8** to the same path.
-4. Run `npm run test:catalog:validate`.
-5. Only mark a case `Automated` when its ID has a real coded test in an allowlisted suite and its exact script path/key match the mapping in `tests/automation/catalog-runner.cjs`. Otherwise use `Needs implementation` or `Manual`.
+Run these commands from the repository root:
 
-You can also edit the full `.xlsx` tracker. Import its `Test_Cases` sheet with:
-
-```bash
-python scripts/sync-test-catalog.py path/to/Team3_Test_Case_Master_and_Automation_Tracker.xlsx
-```
-
-The importer uses Python's standard library only and refreshes the compact execution catalog. The full workbook remains the richer design/coverage/owner/evidence view; keep it in sync with the CSV before committing both.
-
-## Run
-
-```bash
+```cmd
 npm run test:catalog:validate
 npm run test:catalog -- --id WB-INV-01
 npm run test:catalog -- --id BB-V-12
 npm run test:catalog -- --design WHITE_BOX
 npm run test:catalog -- --layer API
+npm run test:catalog -- --feature ORDER --priority P1
 npm run test:catalog -- --automated
 ```
 
-`BB-V-*` executes the existing Playwright API spec. It requires the isolated test database (`DB_NAME` must end in `_test`) and the server/fixtures provided by the repository's Playwright configuration. The runner refuses to launch the voucher suite when the database guard is not met.
+`--all` includes manual-pending and unmapped cases in the report. Inactive cases require `--include-inactive`. Database-backed suites require `NODE_ENV=test` and a `DB_NAME` ending in `_test`; the runner refuses unsafe database targets. `db:reset` is never called by a catalog command.
 
-## Safety and result semantics
+## Catalog maintenance
 
-- The catalog's `Execution Command` from the workbook is never executed. No shell command, JavaScript, SQL or arbitrary URL is read from a row.
-- Runner type and exact source path are allowlisted in code. No `eval` or dynamic module loading is used.
-- Node tests use `node --test --test-name-pattern`; Playwright uses `--grep` with selected Test Case IDs.
-- An ID that has no matching coded test is a failure, not a false PASS.
-- Each execution writes `summary.json`, `execution.csv` and `junit.xml` under `test-results/catalog/<run-id>/`.
-- `PASS`, `FAIL`, `SKIPPED`, `BLOCKED` and `NOT_AUTOMATED` remain distinct.
+Edit the CSV as UTF-8, preserve all 18 headers, and keep IDs unique. `Automation Status` describes implementation maturity; execution outcomes are stored separately. Only use `Automated` when the exact ID is present in an allowlisted test suite and that suite has passing evidence. Keep externally dependent cases in `EXTERNAL` until sandbox evidence exists.
 
-## Current delivery scope
+The Excel importer is a one-way specification import. Preview and then apply from CMD:
 
-The first implementation wires the two existing coded suites. It does not claim a new scenario becomes executable by spreadsheet row alone. A new scenario must first be implemented in the appropriate Node/Playwright suite and included in the allowlist; after that, it can be selected by its Test Case ID from the catalog. Other test families remain documented until a dedicated runner is added.
+```cmd
+python scripts/sync-test-catalog.py path\to\test-tracker.xlsx --dry-run
+python scripts/sync-test-catalog.py path\to\test-tracker.xlsx
+```
+
+Legacy seven-column workbooks preserve the v2-only fields already in the catalog. New rows require all v2 fields. Each write creates a backup under `test-results/catalog/backups/` and replaces the catalog atomically.
+
+## Manual execution and reports
+
+Manual results append to `tests/catalog/manual-execution.csv`; they never modify a case definition. Validate the log and generate reports with:
+
+```cmd
+npm run test:manual:validate
+npm run test:report
+npm run test:catalog:evidence
+npm run test:catalog:coverage
+```
+
+Catalog run artifacts live in `test-results/catalog/<run-id>/`. Reports and evidence must not contain tokens, passwords, customer data, or unredacted request/response bodies.
+
+## Runner safety
+
+- The `Automation Script / Collection` field is display metadata; it is never executed as a command or loaded as a module.
+- Runner types, suite paths, HTTP methods, placeholders, and assertion operators are allowlisted in code.
+- `API_CATALOG` accepts only loopback hosts or explicitly approved HTTPS test hosts, restricts requests to `/api/`, checks `_test` database naming, caps request/response size and timeout, and does not follow redirects or retry requests.
+- Missing test IDs, malformed reports, failed child processes, skipped tests, or blocked dependencies cannot become `PASS`.
+- Automated and manual evidence remains separate from the test specification, with explicit outcomes for `PASS`, `FAIL`, `SKIPPED`, `BLOCKED`, `NOT_AUTOMATED`, `MANUAL_PENDING`, and `BLOCKED_EXTERNAL`.
+
+See [the Windows CMD runbook](../../docs/testing/TEST_EXECUTION_RUNBOOK.md), [runner architecture](../../docs/testing/TEST_AUTOMATION_ARCHITECTURE.md), and [coverage gap register](../../docs/testing/COVERAGE_GAP_REGISTER.md) for environment setup, current limitations, and test ownership.

@@ -24,17 +24,19 @@ class User {
 
   // ================== [MỚI] THÊM HÀM SET DEFAULT ADDRESS ==================
   static setDefaultAddress(userId, addressId, callback) {
-    // Bước 1: Reset tất cả địa chỉ của user này về 0 (không mặc định)
+    // Confirm ownership before changing any of the current user's addresses.
+    const sqlOwnership = "SELECT maDiaChi FROM DiaChi WHERE maDiaChi = ? AND id = ?";
+    db.query(sqlOwnership, [addressId, userId], (ownershipError, rows) => {
+      if (ownershipError) return callback(ownershipError);
+      if (!rows.length) return callback(null, { affectedRows: 0 });
+
+    // Reset default flags only after confirming the requested address belongs to the user.
     const sqlReset = "UPDATE DiaChi SET macDinh = 0 WHERE id = ?";
-    
     db.query(sqlReset, [userId], (err) => {
         if (err) return callback(err);
-        
-        // Bước 2: Set địa chỉ được chọn thành 1 (mặc định)
-        // Thêm điều kiện AND id = ? để đảm bảo user chỉ set được địa chỉ của chính mình
         const sqlSet = "UPDATE DiaChi SET macDinh = 1 WHERE maDiaChi = ? AND id = ?";
-        
         db.query(sqlSet, [addressId, userId], callback);
+    });
     });
   }
 }

@@ -138,7 +138,7 @@ test("creates MoMo orders as pending payments with server-priced totals", async 
   assert.equal(result.paymentStatus, "PENDING");
 });
 
-test("rejects duplicate variants before opening a transaction", async () => {
+test("ORDER-28: rejects duplicate variants before opening a transaction", async () => {
   let transactionStarted = false;
   await assert.rejects(
     createOrder(

@@ -62,7 +62,7 @@ test("order success actions navigate to canonical page routes", async () => {
   }
 });
 
-test("legacy page URLs redirect and private HTML is not served directly", async () => {
+test("E2E-22 E2E-23: legacy page URLs redirect and private HTML is not served directly", async () => {
   for (const [route, target] of [
     ["/html/login.html", "/login"],
     ["/html/admin.html", "/admin"],

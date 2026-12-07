@@ -3,222 +3,235 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const net = require("node:net");
 const { spawnSync } = require("node:child_process");
+const { parseCsv, validate, select, mapping, RUNNER_REGISTRY, isAutomated } = require("./catalog-lib.cjs");
+const { runApiCase } = require("./api-catalog-runner.cjs");
+const { redactText, safeError } = require("./safe-report.cjs");
 
 const ROOT = path.resolve(__dirname, "../..");
 const CATALOG = path.join(ROOT, "tests/catalog/test-cases.csv");
-const WHITEBOX_SCRIPT = "backend/tests/inventory-movement-whitebox-personal.test.js";
-const VOUCHER_SCRIPT = "tests/browser/individual-blackbox-voucher.spec.cjs";
-const RUNNERS = {
-  WHITE_BOX: { pattern: /^WB-INV-\d{2,}$/i, script: WHITEBOX_SCRIPT, type: "NODE" },
-  BLACK_BOX: { pattern: /^BB-V-\d{2,}$/i, script: VOUCHER_SCRIPT, type: "PLAYWRIGHT" },
-};
-const DESIGN = { "white-box": "WHITE_BOX", "black-box": "BLACK_BOX", whitebox: "WHITE_BOX", blackbox: "BLACK_BOX", hybrid: "HYBRID" };
-const LEVEL = { unit: "UNIT", api: "API", integration: "INTEGRATION", ui: "UI", e2e: "E2E", manual: "MANUAL" };
-const REQUIRED = ["Test Case ID", "Test Objective", "Test Design", "Test Level", "Automation Status", "Automation Key", "Automation Script / Collection"];
+const STATUS_COUNTS = ["PASS", "FAIL", "SKIPPED", "BLOCKED", "NOT_AUTOMATED", "MANUAL_PENDING", "BLOCKED_EXTERNAL"];
 
-function parseCsv(source) {
-  const text = String(source).replace(/^\uFEFF/, "");
-  const rows = [];
-  let row = [], cell = "", quoted = false;
-  for (let i = 0; i < text.length; i += 1) {
-    const ch = text[i];
-    if (quoted) {
-      if (ch === '"' && text[i + 1] === '"') { cell += '"'; i += 1; }
-      else if (ch === '"') quoted = false;
-      else cell += ch;
-    } else if (ch === '"' && !cell) quoted = true;
-    else if (ch === ",") { row.push(cell); cell = ""; }
-    else if (ch === "\n") {
-      row.push(cell.replace(/\r$/, ""));
-      if (row.some((v) => v.trim())) rows.push(row);
-      row = []; cell = "";
-    } else cell += ch;
-  }
-  if (quoted) throw new Error("Unterminated quoted CSV field");
-  if (cell || row.length) { row.push(cell.replace(/\r$/, "")); if (row.some((v) => v.trim())) rows.push(row); }
-  if (rows.length < 2) throw new Error("Catalog must have a header and at least one case");
-  const headers = rows[0].map((v) => v.trim());
-  if (new Set(headers).size !== headers.length) throw new Error("Duplicate CSV header");
-  const missing = REQUIRED.filter((h) => !headers.includes(h));
-  if (missing.length) throw new Error("Missing columns: " + missing.join(", "));
-  return rows.slice(1).map((values, index) => {
-    if (values.length > headers.length) throw new Error("Too many values at CSV row " + (index + 2));
-    const record = Object.fromEntries(headers.map((h, i) => [h, (values[i] || "").trim()]));
-    record.__row = index + 2;
-    return record;
-  });
-}
+function escapeRegex(value) { return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+function idPattern(ids) { return `(?:^|[^A-Z0-9-])(?:${ids.map(escapeRegex).join("|")})(?![A-Z0-9-])`; }
 
-function design(value) { return DESIGN[String(value || "").trim().toLowerCase()] || String(value || "").trim().toUpperCase(); }
-function level(value) { return LEVEL[String(value || "").trim().toLowerCase()] || String(value || "").trim().toUpperCase(); }
-function isAutomated(row) {
-  return /^automated$/i.test(row["Automation Status"] || "")
-    && Boolean((row["Automation Key"] || "").trim())
-    && Boolean((row["Automation Script / Collection"] || "").trim());
-}
-function mapping(row) {
-  const id = row["Test Case ID"] || "";
-  const target = RUNNERS[design(row["Test Design"])];
-  if (!target || !target.pattern.test(id) || row["Automation Key"] !== id || row["Automation Script / Collection"] !== target.script) return null;
-  return target;
-}
-function validate(rows) {
-  const errors = [], ids = new Set();
-  rows.forEach((row) => {
-    const id = row["Test Case ID"] || "";
-    const fail = (message) => errors.push("Row " + row.__row + " (" + id + "): " + message);
-    if (!id) { fail("Test Case ID is required"); return; }
-    if (!/^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d{2,}$/i.test(id)) fail("ID must end with a number, e.g. WB-INV-01");
-    if (ids.has(id)) fail("Duplicate ID");
-    ids.add(id);
-    if (!row["Test Objective"]) fail("Test Objective is required");
-    if (!["WHITE_BOX", "BLACK_BOX", "HYBRID"].includes(design(row["Test Design"]))) fail("Unsupported Test Design");
-    if (!Object.values(LEVEL).includes(level(row["Test Level"]))) fail("Unsupported Test Level");
-    const status = (row["Automation Status"] || "").toLowerCase();
-    if (!["automated", "needs implementation", "manual", "not automated"].includes(status)) fail("Unsupported Automation Status");
-    if (status === "automated" && !mapping(row)) fail("No trusted runner mapping for ID/design/script");
-  });
-  return errors;
-}
-function select(rows, options) {
-  return rows.filter((r) => !/^false|0|no$/i.test(r.Active || "true"))
-    .filter((r) => !options.id || r["Test Case ID"] === options.id)
-    .filter((r) => !options.design || design(r["Test Design"]) === design(options.design))
-    .filter((r) => !options.layer || level(r["Test Level"]) === level(options.layer))
-    .filter((r) => !options.automated || isAutomated(r));
-}
 function parseTap(output) {
   const results = [];
-  let last = null, name = "";
+  let last = null;
   for (const line of String(output).split(/\r?\n/)) {
-    const title = line.match(/^\s*# Subtest: (.+)$/);
-    if (title) { name = title[1].trim(); continue; }
-    const result = line.match(/^\s*(ok|not ok)\s+\d+\s+-\s+(.+?)(?:\s+#\s+(SKIP|TODO).*)?$/i);
+    const result = line.match(/^\s*(ok|not ok)\s+\d+\s+-\s+(.+?)(?:\s+#\s+(SKIP|TODO)(?:\s+(.*))?)?\s*$/i);
     if (result) {
-      last = { name: result[2].trim() || name, status: result[3] ? "SKIPPED" : result[1].toLowerCase() === "ok" ? "PASS" : "FAIL", durationMs: 0, error: result[3] || "" };
-      results.push(last); name = ""; continue;
+      last = { name: result[2].trim(), status: result[3] ? "SKIPPED" : result[1].toLowerCase() === "ok" ? "PASS" : "FAIL", durationMs: 0, error: result[4] || "" };
+      results.push(last);
+    } else {
+      const duration = line.match(/^\s*duration_ms:\s*([\d.]+)/);
+      if (duration && last) last.durationMs += Number(duration[1]);
+      const error = line.match(/^\s*error:\s*(.*)$/);
+      if (error && last) last.error = error[1];
     }
-    const duration = line.match(/^\s*duration_ms:\s*([\d.]+)/);
-    if (duration && last) last.durationMs = Number(duration[1]);
   }
   return results;
 }
+
 function parsePlaywright(output) {
   const report = JSON.parse(output), specs = [];
   function visit(suite) {
     for (const spec of suite.specs || []) {
       const tests = spec.tests || [];
       const runs = tests.flatMap((test) => test.results || []);
-      const skipped = runs.length && runs.every((run) => run.status === "skipped");
-      const pass = spec.ok === true || (spec.ok === undefined && runs.length && runs.every((run) => run.status === "passed"));
-      specs.push({ name: spec.title, status: pass ? "PASS" : skipped ? "SKIPPED" : "FAIL",
-        durationMs: runs.reduce((sum, run) => sum + Number(run.duration || 0), 0),
-        error: runs.flatMap((run) => run.errors || []).map((e) => e.message || e.value || "").filter(Boolean).join("; ") });
+      const statuses = runs.map((run) => run.status);
+      const skipped = runs.length > 0 && statuses.every((status) => status === "skipped");
+      const pass = runs.length > 0 && statuses.every((status) => status === "passed");
+      const status = skipped ? "SKIPPED" : pass && spec.ok === true ? "PASS" : "FAIL";
+      specs.push({ name: spec.title, status, durationMs: runs.reduce((sum, run) => sum + Number(run.duration || 0), 0),
+        error: runs.flatMap((run) => run.errors || []).map((error) => error.message || error.value || "").filter(Boolean).join("; ") });
     }
     for (const child of suite.suites || []) visit(child);
   }
   for (const suite of report.suites || []) visit(suite);
   return specs;
 }
-function execute(command, args, cwd) {
-  const result = spawnSync(command, args, { cwd, encoding: "utf8", env: process.env, maxBuffer: 20 * 1024 * 1024, timeout: 600000 });
-  if (result.error) throw result.error;
-  return { status: result.status ?? 1, stdout: result.stdout || "", stderr: result.stderr || "" };
+
+function testEnvironment(source = process.env) {
+  return { ...source, NODE_ENV: "test", JWT_SECRET: source.JWT_SECRET || "catalog-test-only-secret" };
 }
-async function runCases(rows) {
-  const records = [], groups = { NODE: [], PLAYWRIGHT: [] };
+
+function runnerGroupKey(target) { return `${target.type}\n${target.mode}\n${target.script}`; }
+
+function availablePort() {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const { port } = server.address();
+      server.close((error) => error ? reject(error) : resolve(port));
+    });
+  });
+}
+
+function execute(command, args, cwd, timeout = 180000, env = testEnvironment()) {
+  const result = spawnSync(command, args, { cwd, encoding: "utf8", env, maxBuffer: 20 * 1024 * 1024, timeout, windowsHide: true });
+  return { status: result.status ?? 1, signal: result.signal || null, error: result.error || null, stdout: result.stdout || "", stderr: result.stderr || "" };
+}
+
+function startsRecord(row, status, runner, error = "") {
+  return { testCaseId: row["Test Case ID"], status, runner, startedAt: new Date().toISOString(), durationMs: 0, error };
+}
+
+function childCaseResult(row, parsed, run, parseError = "", runner = "NODE_TEST", startedAt = new Date().toISOString()) {
+  const id = row["Test Case ID"];
+  const matches = parsed.filter((item) => new RegExp(idPattern([id]), "i").test(item.name));
+  const childFailed = run.status !== 0 || run.error;
+  const status = parseError ? "FAIL" : !matches.length ? "FAIL" : childFailed ? "FAIL"
+    : matches.some((item) => item.status === "FAIL") ? "FAIL"
+      : matches.every((item) => item.status === "PASS") ? "PASS"
+        : matches.every((item) => item.status === "SKIPPED") ? "SKIPPED" : "FAIL";
+  const reason = parseError ? `Report parse failed: ${parseError}` : childFailed
+    ? `Child process exited ${run.status}${run.signal ? ` (${run.signal})` : ""}${run.error ? `: ${safeError(run.error)}` : ""}`
+    : matches.length ? matches.filter((item) => item.status !== "PASS").map((item) => item.error || item.status).join("; ") : "No test title exactly matched this Test Case ID";
+  return { testCaseId: id, status, runner, startedAt,
+    durationMs: matches.reduce((sum, item) => sum + item.durationMs, 0), error: status === "PASS" ? "" : reason,
+    processExitCode: run.status, processSignal: run.signal || "", parseError, logFile: "safe-run.log" };
+}
+
+function countStatuses(records) {
+  const counts = Object.fromEntries(STATUS_COUNTS.map((status) => [status.toLowerCase(), records.filter((record) => record.status === status).length]));
+  counts.total = records.length;
+  return counts;
+}
+
+async function runLinkedGroup(rows, target) {
+  const ids = rows.map((row) => row["Test Case ID"]);
+  const pattern = idPattern(ids);
+  const absolute = path.resolve(ROOT, target.script);
+  const integrationBlocked = target.integration && (!/_test$/i.test(process.env.DB_NAME || "") || String(process.env.NODE_ENV || "").toLowerCase() === "production");
+  if (integrationBlocked) return rows.map((row) => startsRecord(row, "BLOCKED", target.type, "Linked integration suite requires a non-production database whose name ends in _test"));
+  const startedAt = new Date().toISOString();
+  let run;
+  const cwd = target.script.startsWith("backend/") ? path.join(ROOT, "backend") : ROOT;
+  const port = target.type === "PLAYWRIGHT" ? await availablePort() : null;
+  const env = testEnvironment(port ? { ...process.env, PORT: String(port), TEST_BASE_URL: `http://127.0.0.1:${port}` } : process.env);
+  if (target.type === "PLAYWRIGHT") {
+    const cli = path.join(ROOT, "node_modules", "@playwright", "test", "cli.js");
+    run = execute(process.execPath, [cli, "test", target.script.replaceAll("\\", "/"), "--grep", pattern, "--reporter=json"], cwd, 180000, env);
+  } else {
+    run = execute(process.execPath, ["--test", "--test-reporter=tap", "--test-name-pattern=" + pattern, absolute], cwd, 180000, env);
+  }
+  const log = [run.stdout, run.stderr].filter(Boolean).join("\n");
+  let parsed = [], parseError = "";
+  try {
+    parsed = target.type === "PLAYWRIGHT" ? parsePlaywright(run.stdout) : parseTap(run.stdout);
+  } catch (error) { parseError = safeError(error); }
+  const output = [];
   for (const row of rows) {
+    output.push(childCaseResult(row, parsed, run, parseError, target.type, startedAt));
+  }
+  return { records: output, log: redactText(log) };
+}
+
+function classifyUnrunnable(row) {
+  const mode = row["Execution Mode"];
+  if (mode === "EXTERNAL") return startsRecord(row, "BLOCKED_EXTERNAL", "EXTERNAL", "External provider or callback evidence is not executed by the local catalog runner");
+  if (mode === "MANUAL" || /^manual$/i.test(row["Automation Status"])) return startsRecord(row, "MANUAL_PENDING", "MANUAL", "No manual execution record exists for this run");
+  if (/^not automated$/i.test(row["Automation Status"])) return startsRecord(row, "NOT_AUTOMATED", "NONE", "Catalog marks this case as not automated");
+  return startsRecord(row, "NOT_AUTOMATED", "NONE", "No trusted automation mapping is configured");
+}
+
+async function runCases(rows, options = {}) {
+  const records = [], groups = new Map(), logs = [];
+  for (const row of rows) {
+    if (!/^true$/i.test(row.Active || "true") && !options.includeInactive) {
+      records.push(startsRecord(row, "SKIPPED", "NONE", "Inactive case excluded; pass --include-inactive to run it"));
+      continue;
+    }
+    if (["MANUAL", "EXTERNAL"].includes(row["Execution Mode"]) || ["Manual", "Not automated"].includes(row["Automation Status"])) {
+      records.push(classifyUnrunnable(row));
+      continue;
+    }
+    if (row["Execution Mode"] === "API_CATALOG") {
+      if (!mapping(row)) { records.push(startsRecord(row, "NOT_AUTOMATED", "NONE", "API_CATALOG runner mapping is missing or does not match the trusted registry")); continue; }
+      const record = await runApiCase(row, options);
+      records.push(record);
+      continue;
+    }
     const target = mapping(row);
-    if (!isAutomated(row) || !target) {
-      records.push({ testCaseId: row["Test Case ID"], status: "NOT_AUTOMATED", runner: "NONE", durationMs: 0, error: "No trusted automation mapping" });
-    } else groups[target.type].push(row);
+    if (!target) { records.push(classifyUnrunnable(row)); continue; }
+    const groupKey = runnerGroupKey(target);
+    if (!groups.has(groupKey)) groups.set(groupKey, { target, rows: [] });
+    groups.get(groupKey).rows.push(row);
   }
-  if (groups.NODE.length) {
-    const ids = groups.NODE.map((r) => r["Test Case ID"]);
-    const startedAt = new Date().toISOString();
-    const run = execute(process.execPath, ["--test", "--test-reporter=tap", "--test-name-pattern=" + "(?:" + ids.join("|") + ")", "tests/inventory-movement-whitebox-personal.test.js"], path.join(ROOT, "backend"));
-    const parsed = parseTap(run.stdout);
-    for (const id of ids) {
-      const matches = parsed.filter((item) => item.name.includes(id));
-      records.push({ testCaseId: id, status: !matches.length ? "FAIL" : matches.some((x) => x.status === "FAIL") ? "FAIL" : matches.every((x) => x.status === "PASS") ? "PASS" : "SKIPPED",
-        runner: "NODE_TEST", startedAt, durationMs: matches.reduce((sum, x) => sum + x.durationMs, 0),
-        error: matches.filter((x) => x.status !== "PASS").map((x) => x.error || x.status).join("; ") || (matches.length ? "" : run.stderr.slice(-1200) || "No coded test matched ID") });
-    }
+  for (const { target, rows: groupRows } of groups.values()) {
+    const result = await runLinkedGroup(groupRows, target);
+    records.push(...result.records);
+    logs.push(`## ${target.script}\n${result.log}`);
   }
-  if (groups.PLAYWRIGHT.length) {
-    const ids = groups.PLAYWRIGHT.map((r) => r["Test Case ID"]);
-    if (!/_test$/i.test(process.env.DB_NAME || "")) {
-      ids.forEach((id) => records.push({ testCaseId: id, status: "BLOCKED", runner: "PLAYWRIGHT", durationMs: 0, error: "Requires DB_NAME ending in _test" }));
-    } else {
-      const startedAt = new Date().toISOString();
-      const cli = path.join(ROOT, "node_modules", "@playwright", "test", "cli.js");
-      const run = execute(process.execPath, [cli, "test", VOUCHER_SCRIPT, "--grep", "(?:" + ids.join("|") + ")", "--reporter=json"], ROOT);
-      const parsed = parsePlaywright(run.stdout);
-      for (const id of ids) {
-        const matches = parsed.filter((item) => item.name.includes(id));
-        records.push({ testCaseId: id, status: !matches.length ? "FAIL" : matches.some((x) => x.status === "FAIL") ? "FAIL" : matches.every((x) => x.status === "PASS") ? "PASS" : "SKIPPED",
-          runner: "PLAYWRIGHT", startedAt, durationMs: matches.reduce((sum, x) => sum + x.durationMs, 0),
-          error: matches.filter((x) => x.status !== "PASS").map((x) => x.error || x.status).join("; ") || (matches.length ? "" : run.stderr.slice(-1200) || "No Playwright test matched ID") });
-      }
-    }
-  }
-  return records;
+  return { records, log: logs.filter(Boolean).join("\n\n") };
 }
-function writeReports(records) {
-  const id = "catalog-" + new Date().toISOString().replace(/[:.]/g, "-") + "-" + process.pid;
-  const dir = path.join(ROOT, "test-results", "catalog", id);
+
+function makeRunId() { return "catalog-" + new Date().toISOString().replace(/[:.]/g, "-") + "-" + process.pid; }
+function writeReports(records, log = "", runId = makeRunId()) {
+  const dir = path.join(ROOT, "test-results", "catalog", runId);
   fs.mkdirSync(dir, { recursive: true });
-  const counts = { total: records.length, pass: 0, fail: 0, skipped: 0, blocked: 0, not_automated: 0 };
-  records.forEach((r) => { const key = r.status.toLowerCase(); counts[key] = (counts[key] || 0) + (key === "total" ? 0 : 1); });
-  const summary = { runId: id, startedAt: records[0]?.startedAt || new Date().toISOString(), finishedAt: new Date().toISOString(), environment: process.env.DB_NAME || "not-set", counts, cases: records };
-  fs.writeFileSync(path.join(dir, "summary.json"), JSON.stringify(summary, null, 2) + "\n");
-  const xml = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]);
-  const failures = records.filter((r) => r.status === "FAIL").length;
-  const skipped = records.filter((r) => ["SKIPPED", "BLOCKED", "NOT_AUTOMATED"].includes(r.status)).length;
-  const cases = records.map((r) => "<testcase classname=\"catalog\" name=\"" + xml(r.testCaseId) + "\" time=\"" + (r.durationMs / 1000).toFixed(3) + "\">"
-    + "<properties><property name=\"runner\" value=\"" + xml(r.runner) + "\"/></properties>"
-    + (r.status === "FAIL" ? "<failure message=\"" + xml(r.error || "Assertion failed") + "\"/>" : "")
-    + (["SKIPPED", "BLOCKED", "NOT_AUTOMATED"].includes(r.status) ? "<skipped message=\"" + xml(r.status + ": " + r.error) + "\"/>" : "")
-    + "</testcase>").join("");
-  fs.writeFileSync(path.join(dir, "junit.xml"), "<?xml version=\"1.0\"?><testsuite name=\"catalog\" tests=\"" + records.length + "\" failures=\"" + failures + "\" skipped=\"" + skipped + "\">" + cases + "</testsuite>\n");
-  const quote = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
-  fs.writeFileSync(path.join(dir, "execution.csv"), "Test Case ID,Status,Duration ms,Runner,Error\n" + records.map((r) => [r.testCaseId, r.status, r.durationMs, r.runner, r.error].map(quote).join(",")).join("\n") + "\n");
-  return { id, dir, counts };
+  const counts = countStatuses(records);
+  const summary = { runId, startedAt: records.map((record) => record.startedAt).filter(Boolean).sort()[0] || new Date().toISOString(), finishedAt: new Date().toISOString(), environment: process.env.DB_NAME || "not-set", counts, cases: records };
+  fs.writeFileSync(path.join(dir, "summary.json"), JSON.stringify(summary, null, 2) + "\n", "utf8");
+  fs.writeFileSync(path.join(dir, "safe-run.log"), log || "No child-process output was produced.\n", "utf8");
+  const xml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[char]);
+  const failed = records.filter((record) => record.status === "FAIL").length;
+  const skipped = records.filter((record) => ["SKIPPED", "BLOCKED", "NOT_AUTOMATED", "MANUAL_PENDING", "BLOCKED_EXTERNAL"].includes(record.status)).length;
+  const cases = records.map((record) => `<testcase classname="catalog" name="${xml(record.testCaseId)}" time="${(record.durationMs / 1000).toFixed(3)}"><properties><property name="runner" value="${xml(record.runner)}"/></properties>${record.status === "FAIL" ? `<failure message="${xml(record.error || "Assertion failed")}"/>` : ""}${["SKIPPED", "BLOCKED", "NOT_AUTOMATED", "MANUAL_PENDING", "BLOCKED_EXTERNAL"].includes(record.status) ? `<skipped message="${xml(record.status + ": " + record.error)}"/>` : ""}</testcase>`).join("");
+  fs.writeFileSync(path.join(dir, "junit.xml"), `<?xml version="1.0"?><testsuite name="catalog" tests="${records.length}" failures="${failed}" skipped="${skipped}">${cases}</testsuite>\n`, "utf8");
+  const quote = (value) => '"' + String(value ?? "").replace(/"/g, '""') + '"';
+  const fields = ["Test Case ID", "Status", "Duration ms", "Runner", "Error"];
+  fs.writeFileSync(path.join(dir, "execution.csv"), fields.join(",") + "\n" + records.map((record) => [record.testCaseId, record.status, record.durationMs, record.runner, record.error].map(quote).join(",")).join("\n") + "\n", "utf8");
+  const evidence = records.filter((record) => record.evidence).map((record) => ({ testCaseId: record.testCaseId, ...record.evidence }));
+  fs.writeFileSync(path.join(dir, "evidence-index.json"), JSON.stringify({ runId, items: evidence }, null, 2) + "\n", "utf8");
+  return { id: runId, dir, counts };
 }
+
 function args(argv) {
   const result = {};
-  for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] === "--validate") result.validate = true;
-    else if (argv[i] === "--automated") result.automated = true;
-    else if (["--id", "--design", "--layer"].includes(argv[i])) {
-      if (!argv[i + 1] || argv[i + 1].startsWith("--")) throw new Error(argv[i] + " requires a value");
-      result[argv[i].slice(2)] = argv[++i];
-    } else if (argv[i] === "--help" || argv[i] === "-h") result.help = true;
-    else throw new Error("Unknown argument: " + argv[i]);
+  const values = new Map([["--id", "id"], ["--design", "design"], ["--layer", "layer"], ["--mode", "mode"], ["--feature", "feature"], ["--priority", "priority"]]);
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === "--validate") result.validate = true;
+    else if (arg === "--automated") result.automated = true;
+    else if (arg === "--all") result.all = true;
+    else if (arg === "--include-inactive") result.includeInactive = true;
+    else if (values.has(arg)) {
+      if (!argv[index + 1] || argv[index + 1].startsWith("--")) throw new Error(`${arg} requires a value`);
+      result[values.get(arg)] = argv[++index];
+    } else if (arg === "--help" || arg === "-h") result.help = true;
+    else throw new Error("Unknown argument: " + arg);
   }
+  if (result.all && ["id", "design", "layer", "mode", "feature", "priority", "automated"].some((key) => result[key])) throw new Error("--all cannot be combined with case filters");
+  if (result.mode && !["MANUAL", "API_CATALOG", "NODE_TEST", "PLAYWRIGHT", "NEWMAN", "LINKED_SUITE", "EXTERNAL"].includes(result.mode)) throw new Error("Unsupported --mode: " + result.mode);
   return result;
 }
-async function main() {
-  const options = args(process.argv.slice(2));
+
+async function main(argv = process.argv.slice(2)) {
+  const options = args(argv);
   if (options.help) {
-    console.log("npm run test:catalog:validate\nnpm run test:catalog -- --id WB-INV-01\nnpm run test:catalog -- --design WHITE_BOX\nnpm run test:catalog -- --layer API\nnpm run test:catalog -- --automated");
-    return;
+    console.log("npm run test:catalog:validate\nnpm run test:catalog -- --id WB-INV-01\nnpm run test:catalog -- --mode API_CATALOG\nnpm run test:catalog -- --feature ORDER --priority P1\nnpm run test:catalog -- --automated\nnpm run test:catalog -- --all");
+    return 0;
   }
   const rows = parseCsv(fs.readFileSync(CATALOG, "utf8"));
   const errors = validate(rows);
-  if (errors.length) { console.error("CATALOG_INVALID\n" + errors.join("\n")); process.exitCode = 2; return; }
-  console.log("CATALOG_VALID: " + rows.length + " cases");
-  if (options.validate) return;
-  if (!options.id && !options.design && !options.layer && !options.automated) throw new Error("Specify --id, --design, --layer or --automated");
+  if (errors.length) { console.error("CATALOG_INVALID\n" + errors.join("\n")); return 2; }
+  console.log(`CATALOG_VALID: ${rows.length} cases`);
+  if (options.validate) return 0;
+  if (!options.all && !options.id && !options.design && !options.layer && !options.mode && !options.feature && !options.priority && !options.automated) throw new Error("Specify a filter or --all");
   const chosen = select(rows, options);
   if (!chosen.length) throw new Error("Filter matched zero test cases");
-  if (options.id && chosen.length !== 1) throw new Error("Expected exactly one case for " + options.id);
-  const records = await runCases(chosen);
-  const report = writeReports(records);
+  if (options.id && chosen.length !== 1) throw new Error(`Expected exactly one case for ${options.id}`);
+  const result = await runCases(chosen, options);
+  const report = writeReports(result.records, result.log);
   console.log(JSON.stringify({ runId: report.id, counts: report.counts, reportDirectory: path.relative(ROOT, report.dir) }, null, 2));
-  if (records.some((r) => ["FAIL", "BLOCKED", "NOT_AUTOMATED"].includes(r.status))) process.exitCode = 1;
+  if (result.records.some((record) => ["FAIL", "BLOCKED", "NOT_AUTOMATED", "MANUAL_PENDING", "BLOCKED_EXTERNAL"].includes(record.status))) return 1;
+  return 0;
 }
-if (require.main === module) main().catch((error) => { console.error(error.stack || error.message); process.exitCode = 1; });
 
-module.exports = { parseCsv, validate, select, mapping, parseTap, parsePlaywright };
+if (require.main === module) main().then((code) => { process.exitCode = code; }).catch((error) => { console.error(error.stack || error.message); process.exitCode = 2; });
+
+module.exports = { parseCsv, validate, select, mapping, parseTap, parsePlaywright, runCases, writeReports, args, idPattern, childCaseResult, countStatuses, testEnvironment, runnerGroupKey, RUNNER_REGISTRY };
