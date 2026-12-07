@@ -1,0 +1,50 @@
+Test Case ID,Test Objective,Test Design,Test Level,Automation Status,Automation Key,Automation Script / Collection
+WB-INV-01,ORDER movement decreases stock and writes ledger,White-box,Unit,Automated,WB-INV-01,backend/tests/inventory-movement-whitebox-personal.test.js
+WB-INV-02,RECEIPT movement increases stock,White-box,Unit,Automated,WB-INV-02,backend/tests/inventory-movement-whitebox-personal.test.js
+WB-INV-03,CANCEL restores stock when variant is inactive,White-box,Unit,Automated,WB-INV-03,backend/tests/inventory-movement-whitebox-personal.test.js
+WB-INV-04,ADJUSTMENT accepts matching reference type,White-box,Unit,Automated,WB-INV-04,backend/tests/inventory-movement-whitebox-personal.test.js
+WB-INV-05,Reject zero stock delta before repository access,White-box,Unit,Automated,WB-INV-05,backend/tests/inventory-movement-whitebox-personal.test.js
+WB-INV-06,Reject mismatched event and reference types,White-box,Unit,Automated,WB-INV-06,backend/tests/inventory-movement-whitebox-personal.test.js
+WB-INV-07,Reject reference ID outside allowed character set,White-box,Unit,Automated,WB-INV-07,backend/tests/inventory-movement-whitebox-personal.test.js
+WB-INV-08,Reject positive delta for ORDER,White-box,Unit,Automated,WB-INV-08,backend/tests/inventory-movement-whitebox-personal.test.js
+WB-INV-09,Reject negative delta for CANCEL,White-box,Unit,Automated,WB-INV-09,backend/tests/inventory-movement-whitebox-personal.test.js
+WB-INV-10,Reject negative delta for RECEIPT,White-box,Unit,Automated,WB-INV-10,backend/tests/inventory-movement-whitebox-personal.test.js
+WB-INV-11,Reject blank reason before variant lock,White-box,Unit,Automated,WB-INV-11,backend/tests/inventory-movement-whitebox-personal.test.js
+WB-INV-12,Return not found when product-size variant missing,White-box,Unit,Automated,WB-INV-12,backend/tests/inventory-movement-whitebox-personal.test.js
+WB-INV-13,Reject ORDER movement on inactive variant,White-box,Unit,Automated,WB-INV-13,backend/tests/inventory-movement-whitebox-personal.test.js
+WB-INV-14,Identical ledger event is idempotent,White-box,Unit,Automated,WB-INV-14,backend/tests/inventory-movement-whitebox-personal.test.js
+WB-INV-15,Reject repeated ledger event with different quantity,White-box,Unit,Automated,WB-INV-15,backend/tests/inventory-movement-whitebox-personal.test.js
+WB-INV-16,Reject movement that would make stock negative,White-box,Unit,Automated,WB-INV-16,backend/tests/inventory-movement-whitebox-personal.test.js
+WB-INV-17,Reject movement above MAX_STOCK,White-box,Unit,Automated,WB-INV-17,backend/tests/inventory-movement-whitebox-personal.test.js
+WB-INV-18,Do not insert ledger after stock update fails,White-box,Unit,Automated,WB-INV-18,backend/tests/inventory-movement-whitebox-personal.test.js
+WB-INV-19,Normalize string identifiers and delta,White-box,Unit,Automated,WB-INV-19,backend/tests/inventory-movement-whitebox-personal.test.js
+WB-INV-20,Reject non-integer product ID,White-box,Unit,Automated,WB-INV-20,backend/tests/inventory-movement-whitebox-personal.test.js
+WB-INV-21,Reject size ID below minimum,White-box,Unit,Automated,WB-INV-21,backend/tests/inventory-movement-whitebox-personal.test.js
+WB-INV-22,Reject delta above MAX_STOCK during normalization,White-box,Unit,Automated,WB-INV-22,backend/tests/inventory-movement-whitebox-personal.test.js
+WB-INV-23,Reject reason exceeding 500 characters,White-box,Unit,Automated,WB-INV-23,backend/tests/inventory-movement-whitebox-personal.test.js
+BB-V-01,Voucher preview requires authentication,Black-box,API,Automated,BB-V-01,tests/browser/individual-blackbox-voucher.spec.cjs
+BB-V-02,Staff cannot preview a customer voucher,Black-box,API,Automated,BB-V-02,tests/browser/individual-blackbox-voucher.spec.cjs
+BB-V-03,Customer cannot create administrative voucher,Black-box,API,Automated,BB-V-03,tests/browser/individual-blackbox-voucher.spec.cjs
+BB-V-04,Staff cannot create administrative voucher,Black-box,API,Automated,BB-V-04,tests/browser/individual-blackbox-voucher.spec.cjs
+BB-V-05,Missing voucher code is rejected,Black-box,API,Automated,BB-V-05,tests/browser/individual-blackbox-voucher.spec.cjs
+BB-V-06,Syntactically invalid voucher code is rejected,Black-box,API,Automated,BB-V-06,tests/browser/individual-blackbox-voucher.spec.cjs
+BB-V-07,Well-formed unknown voucher returns not found,Black-box,API,Automated,BB-V-07,tests/browser/individual-blackbox-voucher.spec.cjs
+BB-V-08,Empty item list is rejected,Black-box,API,Automated,BB-V-08,tests/browser/individual-blackbox-voucher.spec.cjs
+BB-V-09,Zero purchase quantity is rejected,Black-box,API,Automated,BB-V-09,tests/browser/individual-blackbox-voucher.spec.cjs
+BB-V-10,Unknown product-size combination returns not found,Black-box,API,Automated,BB-V-10,tests/browser/individual-blackbox-voucher.spec.cjs
+BB-V-11,Duplicate product-size line is rejected,Black-box,API,Automated,BB-V-11,tests/browser/individual-blackbox-voucher.spec.cjs
+BB-V-12,"Fixed discount uses server price, not client-supplied totals",Black-box,API,Automated,BB-V-12,tests/browser/individual-blackbox-voucher.spec.cjs
+BB-V-13,Minimum order boundary is inclusive at exactly 3000 VND,Black-box,API,Automated,BB-V-13,tests/browser/individual-blackbox-voucher.spec.cjs
+BB-V-14,Minimum threshold one VND above subtotal is rejected,Black-box,API,Automated,BB-V-14,tests/browser/individual-blackbox-voucher.spec.cjs
+BB-V-15,Fixed discount above subtotal is capped at subtotal,Black-box,API,Automated,BB-V-15,tests/browser/individual-blackbox-voucher.spec.cjs
+BB-V-16,Ten-percent discount is calculated correctly,Black-box,API,Automated,BB-V-16,tests/browser/individual-blackbox-voucher.spec.cjs
+BB-V-17,Maximum discount cap applies to percent voucher,Black-box,API,Automated,BB-V-17,tests/browser/individual-blackbox-voucher.spec.cjs
+BB-V-18,100 percent discount is accepted at upper boundary,Black-box,API,Automated,BB-V-18,tests/browser/individual-blackbox-voucher.spec.cjs
+BB-V-19,Zero-percent voucher is rejected at creation,Black-box,API,Automated,BB-V-19,tests/browser/individual-blackbox-voucher.spec.cjs
+BB-V-20,Percent above 100 is rejected at creation,Black-box,API,Automated,BB-V-20,tests/browser/individual-blackbox-voucher.spec.cjs
+BB-V-21,Future-start voucher is not usable,Black-box,API,Automated,BB-V-21,tests/browser/individual-blackbox-voucher.spec.cjs
+BB-V-22,Expired voucher is rejected,Black-box,API,Automated,BB-V-22,tests/browser/individual-blackbox-voucher.spec.cjs
+BB-V-23,Disabled voucher cannot be applied,Black-box,API,Automated,BB-V-23,tests/browser/individual-blackbox-voucher.spec.cjs
+BB-V-24,Voucher with zero global usage limit is exhausted,Black-box,API,Automated,BB-V-24,tests/browser/individual-blackbox-voucher.spec.cjs
+BB-V-25,Voucher with zero per-user limit is unavailable,Black-box,API,Automated,BB-V-25,tests/browser/individual-blackbox-voucher.spec.cjs
+BB-V-26,Repeated preview requests do not consume voucher usage,Black-box,API,Automated,BB-V-26,tests/browser/individual-blackbox-voucher.spec.cjs

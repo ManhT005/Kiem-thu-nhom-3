@@ -50,6 +50,10 @@ jobs:
       - run: npm ci
       - run: npm --prefix backend ci
       - run: npm run check
+      - name: Validate the shared test catalog
+        run: npm run test:catalog:validate
+      - name: Test the catalog parser, validator and report adapters
+        run: npm run test:catalog:unit
       - run: npm run test:unit
         timeout-minutes: 3
       - name: Measure inventory white-box branch coverage
@@ -69,6 +73,12 @@ jobs:
         timeout-minutes: 8
       - run: npm run test:browser
         timeout-minutes: 5
+      - name: Smoke-test catalog dispatch for White-box
+        run: npm run test:catalog -- --id WB-INV-01
+        timeout-minutes: 2
+      - name: Smoke-test catalog dispatch for Black-box
+        run: npm run test:catalog -- --id BB-V-01
+        timeout-minutes: 3
       - name: Verify complete evidence and endpoint coverage
         run: npm run test:evidence
       - name: Capture dependency advisory snapshots
