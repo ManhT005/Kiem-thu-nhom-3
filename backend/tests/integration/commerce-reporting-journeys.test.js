@@ -45,14 +45,20 @@ integration("J1/J2/J4 COD checkout, forged totals, voucher, idempotency, complet
   const [[ledger]]=await pool.execute("SELECT COUNT(*) AS count FROM InventoryMovement WHERE reference_id=? AND event_type='CANCEL'",[String(pending.body.data.maDonHang)]);assert.equal(ledger.count,1);
   assert.equal((await summary(f)).completedOrderValue,after.completedOrderValue);
 });
-integration("J3 receipt POST then sale preserves reconciliation; direct raw inventory mutation denied",async f=>{
+integration("INV-13 J3 receipt POST then sale preserves reconciliation; direct raw inventory mutation denied",async f=>{
   const receipt=await api(f,"/api/inventory/receipts","POST","staff",{items:[{...f.variant(),soLuongNhap:5,donGiaNhap:100}],idempotencyKey:randomUUID()});
   assert.equal(receipt.status,201);assert.equal(await f.stock(),20);
   assert.equal((await api(f,`/api/inventory/receipts/${receipt.body.data.maPhieuNhap}/post`,"POST","staff",{})).status,200);
   assert.equal(await f.stock(),25);assert.equal((await api(f,"/api/orders/create","POST","user",f.order())).status,201);assert.equal(await f.stock(),24);
   const reconciliation=await api(f,"/api/inventory/reconciliation?maSP="+f.productId+"&maSize="+f.variant().maSize);
   assert.ok(reconciliation.body.data.items.every(row=>row.difference===0));
-  assert.ok((await api(f,"/api/kho/"+f.productId,"PUT","admin",{soLuongTon:999})).status>=400);
+  const stockBefore=await f.stock();
+  const [[movementBefore]]=await pool.execute("SELECT COUNT(*) AS count FROM InventoryMovement WHERE maSP=?",[f.productId]);
+  const legacy=await api(f,"/api/kho/"+f.productId,"PUT","admin",{inventory:[{maSize:f.variant().maSize,soLuong:999}]});
+  assert.equal(legacy.status,409);assert.equal(legacy.body.code,"INVENTORY_ADJUSTMENT_REQUIRED");
+  assert.equal(await f.stock(),stockBefore);
+  const [[movementAfter]]=await pool.execute("SELECT COUNT(*) AS count FROM InventoryMovement WHERE maSP=?",[f.productId]);
+  assert.equal(movementAfter.count,movementBefore.count);
 });
 async function momo(f,voucher) {
   const [[method]]=await pool.execute("SELECT maPTTT FROM phuongThucThanhToan WHERE tenPTTT='MOMO' LIMIT 1");

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://clothes-shop.local/schemas/test-catalog-v2.json",
+  "title": "Clothes Shop test case catalog row",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "Test Case ID", "Test Objective", "Test Design", "Test Level",
+    "Automation Status", "Automation Key", "Automation Script / Collection",
+    "Requirement ID", "Feature", "Priority", "Preconditions",
+    "Test Data (JSON)", "Steps (JSON)", "Expected Result (JSON)",
+    "Execution Mode", "Automation Spec (JSON)", "Active", "Tags"
+  ],
+  "properties": {
+    "Test Case ID": { "type": "string", "pattern": "^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-[0-9]{2,}$" },
+    "Test Objective": { "type": "string", "minLength": 1 },
+    "Test Design": { "enum": ["White-box", "Black-box", "Hybrid"] },
+    "Test Level": { "enum": ["Unit", "API", "Integration", "UI", "E2E", "Manual"] },
+    "Automation Status": { "enum": ["Automated", "Needs implementation", "Manual", "Not automated"] },
+    "Automation Key": { "type": "string" },
+    "Automation Script / Collection": { "type": "string" },
+    "Requirement ID": { "type": "string", "minLength": 1 },
+    "Feature": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+    "Priority": { "enum": ["P0", "P1", "P2", "P3"] },
+    "Preconditions": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "Test Data (JSON)": { "type": "object" },
+    "Steps (JSON)": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "required": ["action", "input", "observation"],
+        "properties": {
+          "action": { "type": "string", "minLength": 1 },
+          "input": {},
+          "observation": { "type": "string", "minLength": 1 }
+        },
+        "additionalProperties": true
+      }
+    },
+    "Expected Result (JSON)": { "type": "object", "minProperties": 1 },
+    "Execution Mode": { "enum": ["MANUAL", "API_CATALOG", "NODE_TEST", "PLAYWRIGHT", "NEWMAN", "LINKED_SUITE", "EXTERNAL"] },
+    "Automation Spec (JSON)": { "type": "object" },
+    "Active": { "enum": ["true", "false"] },
+    "Tags": { "type": "array", "items": { "type": "string" } }
+  }
+}

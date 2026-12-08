@@ -8,6 +8,6 @@ export async function rollbackInventoryMigration(connection) {
   const [[receipts]] = await connection.query("SELECT COUNT(*) AS count FROM PhieuNhap");
   if (events.count || receipts.count) throw new Error("Business inventory data prevents rollback");
   await connection.query("DROP TABLE InventoryMovement, ChiTietPhieuNhap, PhieuNhap, StockAdjustment");
-  await connection.query("ALTER TABLE ChiTietSanPham DROP CHECK chk_variant_stock, DROP COLUMN is_active, MODIFY soLuongTon INT NULL DEFAULT 0");
+  await connection.query("ALTER TABLE ChiTietSanPham DROP CONSTRAINT chk_variant_stock, DROP COLUMN is_active, MODIFY soLuongTon INT NULL DEFAULT 0");
   await connection.execute("DELETE FROM schema_migrations WHERE name = '005_inventory_goods_receipt.sql'");
 }
