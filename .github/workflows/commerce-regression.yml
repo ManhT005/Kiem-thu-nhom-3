@@ -29,6 +29,7 @@ jobs:
           --health-timeout=5s
           --health-retries=10
     env:
+      NODE_ENV: test
       DB_HOST: 127.0.0.1
       DB_PORT: 3306
       DB_USER: root
