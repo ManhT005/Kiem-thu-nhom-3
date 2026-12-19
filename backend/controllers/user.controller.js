@@ -65,6 +65,22 @@ export const addAddress = (req, res) => {
     });
 };
 
+// ====================== CẬP NHẬT ĐỊA CHỈ ===========================
+export const updateAddress = (req, res) => {
+    const userId = req.user.id;
+    const addressId = req.params.id;
+    const { address } = req.body;
+
+    const query = "UPDATE DiaChi SET tenDiaChi = ? WHERE maDiaChi = ? AND id = ?";
+    db.query(query, [address, addressId, userId], (err, result) => {
+        if (err) return res.status(500).json({ message: "Lỗi cập nhật địa chỉ", error: err });
+        if (result.affectedRows === 0) {
+            return res.status(404).json({ message: "Không tìm thấy địa chỉ hoặc bạn không có quyền" });
+        }
+        res.json({ message: "Cập nhật địa chỉ thành công", id: Number(addressId) });
+    });
+};
+
 // ====================== XÓA ĐỊA CHỈ ===========================
 export const deleteAddress = (req, res) => {
     const userId = req.user.id;

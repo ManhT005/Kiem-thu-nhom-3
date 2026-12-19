@@ -31,14 +31,27 @@ export const createCategory = (req, res) => {
 
   const newCategory = { tenDanhMuc: tenDanhMuc.trim() };
 
-  Category.create(newCategory, (err, result) => {
+  Category.findByName(newCategory.tenDanhMuc, (findErr, existing) => {
+    if (findErr) {
+      console.error(findErr);
+      return res.status(500).json({ message: "Lỗi khi kiểm tra danh mục" });
+    }
+    if (existing.length > 0) {
+      return res.status(409).json({ message: "Tên danh mục đã tồn tại" });
+    }
+
+    Category.create(newCategory, (err, result) => {
     if (err) {
+      if (err.code === "ER_DUP_ENTRY") {
+        return res.status(409).json({ message: "Tên danh mục đã tồn tại" });
+      }
       console.error(err);
       return res.status(500).json({ message: "Lỗi khi thêm danh mục" });
     }
     res.json({ 
       message: "Thêm danh mục thành công", 
       categoryId: result.insertId 
+    });
     });
   });
 };
@@ -54,8 +67,20 @@ export const updateCategory = (req, res) => {
 
   const updatedCategory = { tenDanhMuc: tenDanhMuc.trim() };
 
-  Category.update(id, updatedCategory, (err, result) => {
+  Category.findByName(updatedCategory.tenDanhMuc, (findErr, existing) => {
+    if (findErr) {
+      console.error(findErr);
+      return res.status(500).json({ message: "Lỗi khi kiểm tra danh mục" });
+    }
+    if (existing.length > 0 && Number(existing[0].maDanhMuc) !== Number(id)) {
+      return res.status(409).json({ message: "Tên danh mục đã tồn tại" });
+    }
+
+    Category.update(id, updatedCategory, (err, result) => {
     if (err) {
+      if (err.code === "ER_DUP_ENTRY") {
+        return res.status(409).json({ message: "Tên danh mục đã tồn tại" });
+      }
       console.error(err);
       return res.status(500).json({ message: "Lỗi khi cập nhật danh mục" });
     }
@@ -63,6 +88,7 @@ export const updateCategory = (req, res) => {
       return res.status(404).json({ message: "Không tìm thấy danh mục" });
     }
     res.json({ message: "Cập nhật danh mục thành công" });
+    });
   });
 };
 

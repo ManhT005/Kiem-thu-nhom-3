@@ -6,8 +6,9 @@ import {
   getProfile,
   updateProfile,
   addAddress,
+  updateAddress,
   deleteAddress,
-  setDefaultAddress, // <--- 1. BẠN CẦN THÊM CÁI NÀY VÀO IMPORT
+  setDefaultAddress,
 } from "../controllers/user.controller.js";
 import { verifyToken, verifyAdmin } from "../middleware/auth.middleware.js";
 import { validate } from "../middleware/validate.middleware.js";
@@ -24,6 +25,14 @@ const router = express.Router();
 router.get("/profile", verifyToken, getProfile);
 router.put("/profile", verifyToken, profileValidation, validate, updateProfile);
 router.post("/address", verifyToken, addressValidation, validate, addAddress);
+router.put(
+  "/address/:id",
+  verifyToken,
+  idParamValidation,
+  addressValidation,
+  validate,
+  updateAddress,
+);
 router.delete(
   "/address/:id",
   verifyToken,
@@ -31,8 +40,6 @@ router.delete(
   validate,
   deleteAddress,
 );
-
-// <--- 2. THÊM DÒNG NÀY VÀO ĐÂY (Đã sửa lại tên biến cho đúng)
 router.put(
   "/address/:id/default",
   verifyToken,
