@@ -35,7 +35,7 @@ async function main() {
     const [[engine]]=await db.promise().query("SELECT VERSION() AS version");
     const migrationDirectory="database/migrations";
     const expectedMigrationNames=readdirSync(migrationDirectory)
-      .filter(name=>/^\\d{3}_.+\\.sql$/.test(name))
+      .filter(name=>/^\d{3}_.+\.sql$/.test(name))
       .sort();
     const [migrations]=await db.promise().query("SELECT name,checksum,state FROM schema_migrations ORDER BY name");
     const migrationMap=new Map(migrations.map(migration=>[migration.name,migration]));
@@ -49,7 +49,7 @@ async function main() {
     const checksumMismatches=expectedMigrationNames.filter(name=>{
       const migration=migrationMap.get(name);
       if(!migration)return false;
-      const sql=readFileSync(`${migrationDirectory}/${name}`,"utf8").replace(/\\r\\n/g,"\\n");
+      const sql=readFileSync(`${migrationDirectory}/${name}`,"utf8").replace(/\r\n/g,"\n");
       const expectedChecksum=createHash("sha256").update(sql).digest("hex");
       return migration.checksum!==expectedChecksum;
     });
