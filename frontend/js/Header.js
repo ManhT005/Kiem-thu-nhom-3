@@ -93,6 +93,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // --- Click User Menu ---
   userMenu?.addEventListener("click", (e) => {
+    if (dropdownMenu) {
+      dropdownMenu.classList.toggle("show");
+      e.stopPropagation();
+      return;
+    }
+
     const token = localStorage.getItem("token");
     if (token) {
       window.location.href = "/profile";

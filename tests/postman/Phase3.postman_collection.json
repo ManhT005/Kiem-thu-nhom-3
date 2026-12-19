@@ -371,7 +371,7 @@
           "script": {
             "exec": [
               "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-              "pm.test('One receipt movement',()=>{pm.expect(pm.response.json().data.items).to.have.lengthOf(1);pm.expect(pm.response.json().data.items[0].delta).to.eql(2);});"
+              "const receiptMovements=pm.response.json().data.items.filter(item=>item.event_type==='RECEIPT'&&item.reference_type==='GOODS_RECEIPT'&&String(item.reference_id)===String(pm.collectionVariables.get('receiptId'))); pm.test('Receipt movement recorded once',()=>{pm.expect(receiptMovements).to.have.lengthOf(1);pm.expect(receiptMovements[0].delta).to.eql(2);});"
             ]
           }
         }

@@ -1,4 +1,4 @@
-const {readFileSync,writeFileSync}=require("node:fs");
+const {readFileSync,writeFileSync,readdirSync}=require("node:fs");
 const {execFileSync}=require("node:child_process");
 const {createHash}=require("node:crypto");
 const {loadSuites}=require("./api-suite-utils.cjs");
@@ -33,8 +33,33 @@ async function main() {
     if(!api.passed||JSON.stringify(api.completedSuites)!==JSON.stringify(suites.map(s=>s.name)))throw new Error("Incomplete API regression evidence");
     const durations=api.runs.flatMap(run=>run.executions.map(e=>e.durationMs)).filter(Number.isFinite).sort((a,b)=>a-b);
     const [[engine]]=await db.promise().query("SELECT VERSION() AS version");
+    const migrationDirectory="database/migrations";
+    const expectedMigrationNames=readdirSync(migrationDirectory)
+      .filter(name=>/^\d{3}_.+\.sql$/.test(name))
+      .sort();
     const [migrations]=await db.promise().query("SELECT name,checksum,state FROM schema_migrations ORDER BY name");
-    if(migrations.length!==6||migrations.some(m=>m.state!=="APPLIED"))throw new Error("Migration baseline is incomplete");
+    const migrationMap=new Map(migrations.map(migration=>[migration.name,migration]));
+    const missingMigrations=expectedMigrationNames.filter(name=>!migrationMap.has(name));
+    const unexpectedMigrations=migrations
+      .filter(migration=>!expectedMigrationNames.includes(migration.name))
+      .map(migration=>migration.name);
+    const unappliedMigrations=migrations
+      .filter(migration=>migration.state!=="APPLIED")
+      .map(migration=>migration.name);
+    const checksumMismatches=expectedMigrationNames.filter(name=>{
+      const migration=migrationMap.get(name);
+      if(!migration)return false;
+      const sql=readFileSync(`${migrationDirectory}/${name}`,"utf8").replace(/\r\n/g,"\n");
+      const expectedChecksum=createHash("sha256").update(sql).digest("hex");
+      return migration.checksum!==expectedChecksum;
+    });
+    const migrationErrors=[];
+    if(!expectedMigrationNames.length)migrationErrors.push("no migration files found");
+    if(missingMigrations.length)migrationErrors.push("missing: "+missingMigrations.join(", "));
+    if(unexpectedMigrations.length)migrationErrors.push("unexpected: "+unexpectedMigrations.join(", "));
+    if(unappliedMigrations.length)migrationErrors.push("not applied: "+unappliedMigrations.join(", "));
+    if(checksumMismatches.length)migrationErrors.push("checksum mismatch: "+checksumMismatches.join(", "));
+    if(migrationErrors.length)throw new Error("Migration baseline is incomplete: "+migrationErrors.join("; "));
     const metadata={sha:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),generatedAt:new Date().toISOString(),node:process.version,mysql:engine.version,
       database:process.env.DB_NAME,layers,apiRequests:api.runs.reduce((sum,run)=>sum+run.stats.requests.total,0),apiAssertions:api.runs.reduce((sum,run)=>sum+run.stats.assertions.total,0),
       endpointCoverage:{covered:inventory.length,total:inventory.length},responseTimeMs:{p95:durations[Math.ceil(durations.length*.95)-1],maximum:durations.at(-1),scope:"observed local/CI API smoke; no production SLO"},

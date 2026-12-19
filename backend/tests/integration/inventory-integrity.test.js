@@ -78,15 +78,18 @@ integration("low-stock boundary and history pagination use validated filters", a
   await assert.rejects(listMovements({ eventType: "BOGUS" }), { code: "VALIDATION_ERROR" });
   await assert.rejects(lowStock({ threshold: "1 OR 1=1" }), { code: "VALIDATION_ERROR" });
 });
-integration("product size edits cannot set inventory; zero-stock variants disable without deleting ledger/history", async (f) => {
+integration("PROD-21 PROD-22: product size edits cannot set inventory; zero-stock variants disable without deleting ledger/history", async (f) => {
   const [sizeRows] = await pool.execute("SELECT maSize, tenSize FROM `Size` WHERE maSize IN (?, ?) ORDER BY maSize", [f.variant().maSize, f.variant(1).maSize]);
   const request = { tenSP: "Renamed QA", gia: 2500, sizes: sizeRows.map((size,index) => ({ tenSize: size.tenSize, soLuongTon: index === 0 ? 999 : 10 })) };
   await assert.rejects(saveProduct(request, f.users.admin, f.productId), { code: "VALIDATION_ERROR" });
   assert.equal(await f.stock(),10);
   await assert.rejects(saveProduct({ tenSP: "QA", gia: 2500, sizes: [] }, f.users.admin, f.productId), { code: "VARIANT_HAS_STOCK" });
   await createAdjustment({ actorId: f.users.admin, reason: "Disable variants", idempotencyKey: randomUUID(), items: [0,1].map((index) => ({ ...f.variant(index), delta: -10 })) });
+  const [[movementCountBefore]] = await pool.execute("SELECT COUNT(*) AS count FROM InventoryMovement WHERE maSP = ?", [f.productId]);
   await saveProduct({ tenSP: "QA", gia: 2500, sizes: [] }, f.users.admin, f.productId);
   const [variants] = await pool.execute("SELECT * FROM ChiTietSanPham WHERE maSP = ?", [f.productId]);
   assert.equal(variants.length,2); assert.ok(variants.every((variant) => variant.is_active === 0));
+  const [[movementCountAfter]] = await pool.execute("SELECT COUNT(*) AS count FROM InventoryMovement WHERE maSP = ?", [f.productId]);
+  assert.equal(movementCountAfter.count,movementCountBefore.count);
   await assert.rejects(createOrder(f.order()), { code: "ORDER_VARIANT_NOT_FOUND" });
 });

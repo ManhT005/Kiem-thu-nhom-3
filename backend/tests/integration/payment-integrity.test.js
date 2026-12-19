@@ -92,12 +92,15 @@ integration("MySQL 8 expiration query handles empty queue, 1/100/500 and latest 
   }
 });
 
-integration("concurrent checkout retries create one order and preserve stock/history; changed payload conflicts", async () => {
+integration("ORDER-26 ORDER-27: concurrent checkout retries create one order and preserve stock/history; changed payload conflicts", async () => {
   const request = { ...await input(), idempotencyKey: randomUUID() };
   const orders = await Promise.all(Array.from({ length: 10 }, () => createOrder(request)));
   assert.equal(new Set(orders.map((order) => order.maDonHang)).size, 1);
   assert.equal(await stock(request), 8);
   await assert.rejects(createOrder({ ...request, diaChiGiaoHang: "Changed" }), { code: "IDEMPOTENCY_CONFLICT" });
+  assert.equal(await stock(request), 8);
+  const [checkoutKeys] = await pool.execute("SELECT order_id FROM OrderCheckoutRequest WHERE user_id = ? AND idempotency_key = ?", [userId, request.idempotencyKey]);
+  assert.equal(checkoutKeys.length, 1);
   const [history] = await pool.execute("SELECT * FROM LichSuDonHang WHERE maDonHang = ?", [orders[0].maDonHang]);
   assert.equal(history.length, 1);
   const other = await createOrder({ ...request, userId: otherUserId });

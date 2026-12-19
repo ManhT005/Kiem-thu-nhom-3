@@ -29,6 +29,7 @@ jobs:
           --health-timeout=5s
           --health-retries=10
     env:
+      NODE_ENV: test
       DB_HOST: 127.0.0.1
       DB_PORT: 3306
       DB_USER: root
@@ -62,15 +63,16 @@ jobs:
         timeout-minutes: 2
       - run: npm run db:reset
       - run: npm run db:seed:phase2
+      - run: npm --prefix backend run db:seed:sheet
+      - name: Install Playwright Chromium dependencies
+        run: npx playwright install --with-deps chromium
+        timeout-minutes: 8
       - run: npm run test:integration
         timeout-minutes: 6
       - run: npm run db:seed:phase2
       - name: API regression with health check and cleanup
         run: npm run test:api:managed
         timeout-minutes: 4
-      - name: Install Playwright Chromium dependencies
-        run: npx playwright install --with-deps chromium
-        timeout-minutes: 8
       - run: npm run test:browser
         timeout-minutes: 5
       - name: Smoke-test catalog dispatch for White-box

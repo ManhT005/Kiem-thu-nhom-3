@@ -49,6 +49,35 @@ async function api(path,method="GET",auth,data) {
 }
 async function voucherCount(id){const [[row]]=await pool.execute("SELECT used_count FROM GiamGia WHERE maGiamGia = ?",[id]);return row.used_count;}
 
+integration("USER-14: profile and address routes always bind reads and writes to the authenticated user",async(f)=>{
+  const userA=f.users.user,userB=f.users.staff,tokenA=await token(userA),tokenB=await token(userB);
+  const [[beforeB]] = await pool.execute("SELECT ten,sdt FROM users WHERE id=?",[userB]);
+  const [addressAResult]=await pool.execute("INSERT INTO DiaChi (tenDiaChi,id,macDinh) VALUES ('QA A address',?,1)",[userA]);
+  const [addressBResult]=await pool.execute("INSERT INTO DiaChi (tenDiaChi,id,macDinh) VALUES ('QA B address',?,1)",[userB]);
+  const addressA=addressAResult.insertId,addressB=addressBResult.insertId;
+
+  const profile=await api("/api/users/profile?userId="+userB,"GET",tokenA);
+  assert.equal(profile.status,200);assert.equal(profile.body.email,(await pool.execute("SELECT email FROM users WHERE id=?",[userA]))[0][0].email);
+  const update=await api("/api/users/profile","PUT",tokenA,{username:"QA A updated",phone:"0901234567",userId:userB});
+  assert.equal(update.status,200);
+  const [[afterA]]=await pool.execute("SELECT ten,sdt FROM users WHERE id=?",[userA]);
+  const [[afterB]]=await pool.execute("SELECT ten,sdt FROM users WHERE id=?",[userB]);
+  assert.equal(afterA.ten,"QA A updated");assert.equal(afterA.sdt,"0901234567");assert.deepEqual(afterB,beforeB);
+
+  const add=await api("/api/users/address","POST",tokenA,{address:"QA A added",userId:userB});
+  assert.equal(add.status,200);
+  const [[added]]=await pool.execute("SELECT id FROM DiaChi WHERE maDiaChi=?",[add.body.id]);
+  assert.equal(added.id,userA);
+  const defaultResult=await api(`/api/users/address/${addressB}/default`,"PUT",tokenA,{});
+  assert.equal(defaultResult.status,404);
+  const [defaults]=await pool.execute("SELECT maDiaChi,id,macDinh FROM DiaChi WHERE maDiaChi IN (?,?) ORDER BY maDiaChi",[addressA,addressB]);
+  assert.deepEqual(defaults.map(row=>[Number(row.id),Number(row.macDinh)]),[[userA,1],[userB,1]]);
+  assert.equal((await api(`/api/users/address/${addressB}`,"DELETE",tokenA)).status,200);
+  const [[stillOwned]]=await pool.execute("SELECT id,tenDiaChi FROM DiaChi WHERE maDiaChi=?",[addressB]);
+  assert.equal(stillOwned.id,userB);assert.equal(stillOwned.tenDiaChi,"QA B address");
+  assert.equal((await api("/api/users/profile","GET",tokenB)).status,200);
+});
+
 integration("lock/unlock revokes old JWT immediately, locked login fails, and audit records actor/reason/version",async(f)=>{
   await pool.execute("UPDATE users SET matKhau = ? WHERE id = ?",[bcrypt.hashSync("Phase4Test!",10),f.users.user]);
   const [[user]]=await pool.execute("SELECT email FROM users WHERE id = ?",[f.users.user]);
@@ -65,7 +94,8 @@ integration("lock/unlock revokes old JWT immediately, locked login fails, and au
   assert.equal(fresh.status,200);assert.equal((await api("/api/cart","GET",fresh.body.token)).status,200);
   const [audit]=await pool.execute("SELECT * FROM UserLifecycleAudit WHERE user_id = ? ORDER BY id",[f.users.user]);
   assert.equal(audit.length,2);assert.ok(audit.every(row=>row.actor_id===f.users.admin));assert.equal(audit[0].reason,"QA lock");
-  assert.equal(audit[1].after_state.token_version,2);
+  const afterState=typeof audit[1].after_state==="string"?JSON.parse(audit[1].after_state):audit[1].after_state;
+  assert.equal(afterState.token_version,2);
 });
 integration("role change revokes old staff JWT, current role ignores claims, and legacy role setter is audited",async(f)=>{
   const staff=await token(f.users.staff,"staff"),admin=await token(f.users.admin,"admin");

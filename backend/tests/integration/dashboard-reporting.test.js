@@ -61,21 +61,28 @@ integration("P5-R-011 MySQL repeatable read snapshot remains consistent across c
     assert.equal(Number(first.tongTien),4500);assert.equal(Number(second.tongTien),4500);
     await assert.rejects(connection.execute("UPDATE DonHang SET tongTien=1 WHERE maDonHang=?",[f.ids.a]),{code:"ER_CANT_EXECUTE_IN_READ_ONLY_TRANSACTION"});
   });}finally{await pool.execute("UPDATE DonHang SET tongTien=4500 WHERE maDonHang=?",[f.ids.a]);}
-  const [[isolation]]=await pool.query("SELECT @@transaction_isolation AS value");assert.equal(isolation.value,"READ-COMMITTED");
+  const [[version]]=await pool.query("SELECT VERSION() AS value");
+  const isolationSql=/mariadb/i.test(version.value)?"SELECT @@tx_isolation AS value":"SELECT @@transaction_isolation AS value";
+  const [[isolation]]=await pool.query(isolationSql);assert.equal(String(isolation.value).toUpperCase(),"READ-COMMITTED");
 });
-integration("P5-P-009 reconciliation lists refund and real mismatches, excludes historical failed attempts and redacts private fields",async()=>{
+integration("PAY-11 PAY-14: reconciliation lists refund and real mismatches, excludes historical failed attempts and redacts private fields",async()=>{
   const clean=await paymentReconciliation(reportingPeriod);
   assert.equal(clean.total,1);assert.deepEqual(clean.items[0].reasons,["REFUND_REQUIRED"]);
   await f.attempt(f.ids.b,"FAILED");assert.equal((await paymentReconciliation(reportingPeriod)).total,1);
   await f.attempt(f.ids.pending,"PAID",1);
   const bad=await paymentReconciliation({...reportingPeriod,status:"PAYMENT_MISMATCH",limit:"1"});
   assert.equal(bad.total,1);assert.deepEqual(bad.items[0].reasons,["PAYMENT_MISMATCH","AMOUNT_MISMATCH"]);
-  assert.equal(bad.items[0].orderId,f.ids.pending);
-  assert.ok(!/email|signature|pay_url|request_id|matKhau|token/i.test(JSON.stringify(bad)));
+  assert.equal(bad.items[0].orderId,f.ids.pending);assert.equal(bad.items[0].orderValue,2500);assert.equal(bad.items[0].attemptCount,1);
+  const [[beforeReadOnly]] = await pool.execute("SELECT COUNT(*) AS count FROM MomoPaymentTransaction");
+  const serializedBad=JSON.stringify(bad);
+  assert.ok(!/email|phone|sdt|address|tenNguoiNhan|customerName|signature|pay[_-]?url|request[_-]?id|raw[_-]?payload|access[_-]?key|matKhau|token/i.test(serializedBad));
   assert.equal((await paymentReconciliation({...reportingPeriod,page:"2",limit:"1"})).items.length,1);
-  const summary=await paymentReconciliation(reportingPeriod,true);assert.equal(summary.total,2);assert.equal(summary.REFUND_REQUIRED,1);assert.equal(summary.AMOUNT_MISMATCH,1);
+  const summary=await paymentReconciliation(reportingPeriod,true);assert.equal(summary.groupsOverlap,true);assert.equal(summary.total,2);assert.equal(summary.REFUND_REQUIRED,1);assert.equal(summary.AMOUNT_MISMATCH,1);
+  assert.ok(!/email|phone|sdt|address|tenNguoiNhan|customerName|signature|pay[_-]?url|request[_-]?id|raw[_-]?payload|access[_-]?key|matKhau|token/i.test(JSON.stringify(summary)));
+  const [[afterReadOnly]] = await pool.execute("SELECT COUNT(*) AS count FROM MomoPaymentTransaction");
+  assert.equal(afterReadOnly.count,beforeReadOnly.count);
 });
-integration("P5-P-009 redemption states and multiple paid attempts flag real exceptions while refund reservations remain valid",async()=>{
+integration("PAY-12 PAY-13: redemption states and multiple paid attempts flag real exceptions while refund reservations remain valid",async()=>{
   const voucher=await saveVoucher({code:"REC-"+randomUUID(),discountType:"FIXED",discountValue:500,minimumOrderAmount:0,
     startAt:new Date(Date.now()-60000).toISOString(),endAt:new Date(Date.now()+3600000).toISOString(),usageLimit:10,perUserLimit:10,enabled:true},f.users.admin);
   try {
@@ -83,12 +90,16 @@ integration("P5-P-009 redemption states and multiple paid attempts flag real exc
       await pool.execute("UPDATE DonHang SET maGiamGia=? WHERE maDonHang=?",[voucher.maGiamGia,f.ids[name]]);
       await pool.execute("INSERT INTO VoucherRedemption(voucher_id,order_id,user_id,discount_amount,status) VALUES (?,?,?,500,?)",[voucher.maGiamGia,f.ids[name],f.users.user,status]);
     }
+    const [[beforeRead]] = await pool.execute("SELECT COUNT(*) AS count FROM VoucherRedemption WHERE voucher_id=?",[voucher.maGiamGia]);
     let result=await paymentReconciliation({...reportingPeriod,status:"VOUCHER_MISMATCH"});
+    const [[afterRead]] = await pool.execute("SELECT COUNT(*) AS count FROM VoucherRedemption WHERE voucher_id=?",[voucher.maGiamGia]);
+    assert.equal(afterRead.count,beforeRead.count);
     assert.deepEqual(result.items.map(row=>row.orderId),[f.ids.confirmed]);
     await pool.execute("UPDATE VoucherRedemption SET status='COMMITTED' WHERE order_id=?",[f.ids.confirmed]);
     assert.equal((await paymentReconciliation({...reportingPeriod,status:"VOUCHER_MISMATCH"})).total,0);
     await f.attempt(f.ids.b,"PAID");
     assert.equal((await paymentReconciliation({...reportingPeriod,status:"MULTIPLE_PAID"})).items[0].orderId,f.ids.b);
+    const summary=await paymentReconciliation(reportingPeriod,true);assert.equal(summary.groupsOverlap,true);assert.ok(summary.MULTIPLE_PAID>=1);
     await pool.execute("DELETE FROM MomoPaymentTransaction WHERE maDonHang=?",[f.ids.confirmed]);
     result=await paymentReconciliation({...reportingPeriod,status:"PAYMENT_MISMATCH"});
     assert.ok(result.items.some(row=>row.orderId===f.ids.confirmed));

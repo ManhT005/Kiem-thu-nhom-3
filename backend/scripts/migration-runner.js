@@ -18,7 +18,7 @@ export async function applyMigrations(connection, { statusOnly = false, through 
     const files = (await readdir(folder)).filter((name) => /^\d{3}_.+\.sql$/.test(name) && Number(name.slice(0,3)) <= through).sort();
     if (new Set(files.map((name) => name.slice(0,3))).size !== files.length) throw new Error("Duplicate migration numbers");
     const [tables] = await connection.query("SELECT TABLE_NAME AS name FROM information_schema.tables WHERE table_schema = DATABASE()");
-    const existing = new Set(tables.map((row) => row.name));
+    const existing = new Set(tables.map((row) => String(row.name).toLowerCase()));
     const markers = { "001": "users", "002": "LichSuDonHang", "003": "MomoPaymentTransaction", "004": "OrderCheckoutRequest" };
     for (const name of files) {
       const sql = await readFile(folder + "/" + name, "utf8");
@@ -31,7 +31,7 @@ export async function applyMigrations(connection, { statusOnly = false, through 
         continue;
       }
       // Adopt only known legacy baseline migrations using their existing schema markers.
-      if (!records.length && markers[name.slice(0,3)] && existing.has(markers[name.slice(0,3)])) {
+      if (!records.length && markers[name.slice(0,3)] && existing.has(markers[name.slice(0,3)].toLowerCase())) {
         if (!statusOnly) await connection.execute("INSERT INTO schema_migrations VALUES (?, ?, 'APPLIED', NOW())", [name, checksum]);
         console.log("BASELINE " + name);
         continue;

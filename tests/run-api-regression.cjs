@@ -2,15 +2,19 @@
 const {once}=require('node:events');
 const {mkdirSync,openSync,closeSync,writeFileSync}=require('node:fs');
 const path=require('node:path');
+const {createRequire}=require('node:module');
 const newman=require('newman');
 const {loadSuites,safeSummary,summaryHtml}=require('./api-suite-utils.cjs');
+const backendRequire=createRequire(path.join(__dirname,'../backend/package.json'));
+backendRequire('dotenv').config({path:path.join(__dirname,'../backend/.env')});
 (async()=>{
-  if(!/_test$/i.test(process.env.DB_NAME||'')||process.env.ORDER_CONCURRENCY_TEST!=='1'||process.env.NODE_ENV==='production')throw new Error('API regression requires ORDER_CONCURRENCY_TEST=1 and an isolated *_test database');
+  if(!/_test$/i.test(process.env.DB_NAME||'')||process.env.ORDER_CONCURRENCY_TEST!=='1'||process.env.NODE_ENV!=='test')throw new Error('API regression requires NODE_ENV=test, ORDER_CONCURRENCY_TEST=1, and an isolated *_test database');
   const folder=path.join(__dirname,'postman'),suites=loadSuites(folder);
   mkdirSync('test-results',{recursive:true});
   const log=openSync('test-results/server.log','w'),runs=[];
   let fixture,pool,runner;
-  const api=spawn(process.execPath,['backend/server.js'],{stdio:['ignore',log,log,'ipc'],env:{...process.env,PORT:'0'}});
+  const backendDir=path.join(__dirname,'../backend');
+  const api=spawn(process.execPath,[path.join(backendDir,'server.js')],{cwd:backendDir,stdio:['ignore',log,log,'ipc'],env:{...process.env,PORT:'0'}});
   const exited=once(api,'exit');
   let abort;
   const crashed=new Promise((_,reject)=>{abort=reject;});crashed.catch(()=>{});

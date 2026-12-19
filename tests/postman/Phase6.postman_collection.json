@@ -565,6 +565,41 @@
       ]
     },
     {
+      "name": "P6 address update",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/users/address/{{p6AddressId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"address\":\"P6 updated address\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const body=pm.response.json();",
+              "pm.test(\"Response contract\", () => { pm.expect(body.success).to.eql(true); pm.expect(body.code).to.be.a(\"string\"); });",
+              "pm.test(\"Updated address ID\", () => pm.expect(Number(body.id)).to.eql(Number(pm.environment.get(\"p6AddressId\"))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "P6 address default",
       "request": {
         "method": "PUT",
