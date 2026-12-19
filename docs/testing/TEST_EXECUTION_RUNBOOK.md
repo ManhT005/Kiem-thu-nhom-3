@@ -49,6 +49,41 @@ npm run test:catalog -- --id OPS-01
 
 For a live API spec, missing named fixture IDs or auth contexts return BLOCKED; they are not replaced with fake PASS results. Set only the documented `TEST_FIXTURE_*_ID` and `TEST_AUTH_*_TOKEN` values when matching records/tokens already exist in the isolated test environment.
 
+## TC sheet → Postman and terminal
+
+The TC sheet is the case list; `tests/catalog/test-cases.csv` supplies the method, API path, role, request body, fixtures, and execution mode. The generator matches by `Mã TC trong source` when present, otherwise by an exact test objective. It fails on an unmapped case instead of inventing a request.
+
+Generate or check the Postman artifacts:
+
+```cmd
+npm run test:sheet:generate
+npm run test:sheet:check
+```
+
+Import these files into Postman:
+
+- `tests/postman/Sheet-Driven.postman_collection.json`
+- `tests/postman/Sheet-Driven.postman_environment.json`
+
+The collection contains 123 standalone API cases. The remaining cases are assigned to a terminal/browser runner or stay `BLOCKED_EXTERNAL`; they are not sent as invented HTTP requests. Enter the test server URL and the needed `userToken`, `staffToken`, or `adminToken` in the imported local environment. The collection blocks non-loopback hosts; also start the backend with `NODE_ENV=test` and a database ending in `_test`. Request bodies may reference fixture variables, which must be set to disposable records in that test database. Postman checks the broad HTTP outcome and JSON contract; check persisted-state invariants and multi-step journeys using the expected result and the terminal catalog runner.
+
+Run mapped catalog automation and inspect results in the terminal:
+
+```cmd
+npm run test:sheet -- --id TC001
+npm run test:sheet -- --all
+```
+
+The terminal shows each TC's objective, expected result, execution design, and status before moving to the next TC. To walk through manual cases one at a time, execute each case in Postman/the browser when prompted, then record the observed result:
+
+```cmd
+npm run test:sheet:interactive -- --all
+```
+
+Interactive results append to `tests/catalog/manual-execution.csv`; `q` stops the walkthrough and preserves results already entered. The terminal report links each sheet ID to its catalog ID and reports manual, blocked, and external cases explicitly. UI, unit, linked-suite, multi-step, and external cases are not converted into fake single-request Postman tests. See [TC_SHEET_POSTMAN_TERMINAL_GUIDE.md](./TC_SHEET_POSTMAN_TERMINAL_GUIDE.md) for the detailed walkthrough.
+
+When adding a case, add its objective and expected result to the sheet, then add a matching enriched case to `tests/catalog/test-cases.csv` with request/fixture details and an approved execution mode. Run `test:sheet:generate` to pick up the new case. Two-column sheets are supported when the objective exactly matches one catalog case.
+
 ## Database-backed suites
 
 First verify the selected database and migrations. Do not run a reset command.

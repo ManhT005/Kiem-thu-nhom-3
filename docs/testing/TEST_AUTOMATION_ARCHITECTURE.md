@@ -8,6 +8,12 @@ Execution results are written under `test-results/catalog/<run-id>/`. Each run h
 
 The Excel importer is intentionally one-way: workbook specification → catalog. It merges rows by Test Case ID, preserves v2 fields when the workbook has only the legacy seven columns, rejects unknown data columns, writes a backup, then atomically replaces the CSV.
 
+## Sheet-driven Postman collection
+
+`generate-postman-from-sheet.cjs` reads the TC sheet and joins each case to the enriched catalog by source ID or exact objective. It writes the Postman v2.1 collection and local environment under `tests/postman/`. Only standalone `MANUAL` API cases become HTTP requests; UI, unit, linked, Playwright, multi-step, and external cases remain with their proper terminal/browser runner. The collection is loopback-only and reports generic HTTP outcome checks; data-state invariants still require the catalog runner or a separate state oracle. Missing mappings are errors, never inferred requests.
+
+The terminal `sheet-test-runner.cjs` uses the same mapping and existing trusted catalog runners for a selected sheet ID or all mapped cases. New sheet rows need a corresponding enriched catalog entry before generation or execution.
+
 ## Trusted runner registry
 
 | Automation Key | Runner | Code-owned target | Environment gate |

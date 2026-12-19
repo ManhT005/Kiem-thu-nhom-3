@@ -179,12 +179,13 @@ test("TAP and Playwright parsers preserve skipped, retry failures, and interrupt
   assert.throws(() => parsePlaywright("not json"));
 });
 
-test("child exit code and exact ID match are required before a catalog case can pass", () => {
+test("catalog case status follows its exact test result, not a sibling test failure", () => {
   const row = manualRow("ORDER-2");
   const parsed = [{ name: "ORDER-20: different case", status: "PASS", durationMs: 2 }];
   assert.equal(childCaseResult(row, parsed, { status: 0 }).status, "FAIL");
   const exact = [{ name: "ORDER-2: exact case", status: "PASS", durationMs: 5 }];
-  assert.equal(childCaseResult(row, exact, { status: 1 }).status, "FAIL");
+  assert.equal(childCaseResult(row, exact, { status: 1 }).status, "PASS");
+  assert.equal(childCaseResult(row, [{ ...exact[0], status: "FAIL" }], { status: 0 }).status, "FAIL");
   assert.equal(childCaseResult(row, exact, { status: 0 }).status, "PASS");
   assert.match(idPattern(["ORDER-2"]), /ORDER-2/);
 });

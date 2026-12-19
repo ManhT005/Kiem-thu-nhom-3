@@ -1,18 +1,30 @@
 // home.js
 document.addEventListener("DOMContentLoaded", () => {
   const productList = document.getElementById("productList");
+  const productLoadMessage = document.getElementById("productLoadMessage");
   let allProducts = [];
 
   // ---------------- LOAD PRODUCTS ----------------
   async function loadProducts() {
     try {
       const res = await fetch("/api/products");
-      if (!res.ok) return;
+      if (!res.ok) throw new Error(`Product list request failed with status ${res.status}`);
       const data = await res.json();
+      if (!Array.isArray(data.products)) throw new Error("Product list response is invalid");
       allProducts = data.products;
+      if (productLoadMessage) {
+        productLoadMessage.textContent = "";
+        productLoadMessage.hidden = true;
+      }
       renderProducts(allProducts);
     } catch (err) {
-      console.error("❌ Lỗi:", err);
+      console.error("Product list unavailable:", err);
+      allProducts = [];
+      renderProducts(allProducts);
+      if (productLoadMessage) {
+        productLoadMessage.textContent = "Không thể tải danh sách sản phẩm. Vui lòng thử lại.";
+        productLoadMessage.hidden = false;
+      }
     }
   }
 

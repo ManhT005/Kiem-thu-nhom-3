@@ -1,1 +1,2 @@
 Run ID,Test Case ID,Tester,Executed At,Environment,Actual Result,Status,Evidence,Defect ID,Notes
+"sheet-1797618088690-b4dcf64e","PAY-10","1","2026-12-18T18:21:30.879Z","local_test","Not executed: external provider evidence is unavailable","BLOCKED_EXTERNAL","","","External provider execution was not attempted; real sandbox callback evidence is required."

@@ -14,6 +14,7 @@
     "db:seed:phase2": "node scripts/db-seed-phase2-fixtures.js",
     "db:seed:phase2:audit": "node scripts/audit-phase2-fixtures.js",
     "db:seed:phase2:test": "node scripts/db-seed-phase2-fixtures.js",
+    "db:seed:sheet": "node scripts/db-seed-sheet-fixtures.js",
     "test": "npm run test:unit",
     "check": "node scripts/check-syntax.js",
     "test:unit": "node scripts/run-tests.js unit",
