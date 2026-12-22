@@ -1,0 +1,31 @@
+$kind: http-request
+name: TC147 - Dashboard không tính đơn đã hủy vào doanh thu nếu quy tắc nghiệp vụ loại trừ
+description: |-
+  Source case: TC147
+
+  Catalog case: DASH-06
+
+  Test objective: Dashboard không tính đơn đã hủy vào doanh thu nếu quy tắc nghiệp vụ loại trừ
+
+  Expected result: Dashboard không tính đơn đã hủy vào doanh thu nếu quy tắc nghiệp vụ loại trừ; Kết quả: safe-or-read-only; The visible result matches the objective and no unrelated or protected state is changed.
+
+  Role: admin
+
+  Fixture instructions: Create all records with this case ID as a prefix in the isolated *_test database; replace <fixture-...> with IDs recorded from setup.
+
+  The Postman assertions verify the generic HTTP outcome only. Also verify the stated data/state invariants manually or through the catalog runner.
+url: "{{baseUrl}}/api/admin/dashboard/revenue-chart?from=2091-01-01&to=2091-01-08"
+method: GET
+headers:
+  Authorization: Bearer {{adminToken}}
+scripts:
+  - type: afterResponse
+    code: |-
+      const status = pm.response.code;
+      let body;
+      try { body = pm.response.json(); } catch (_error) { body = undefined; }
+      pm.test("TC147: JSON API response", () => pm.expect(body).to.be.an("object"));
+      pm.test("TC147: expected successful response", () => pm.expect(status).to.be.within(200, 299));
+      if (body && Object.prototype.hasOwnProperty.call(body, "success")) pm.test("TC147: success contract", () => pm.expect(body.success).to.eql(true));
+    language: text/javascript
+order: 1000

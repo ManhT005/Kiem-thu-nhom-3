@@ -1,0 +1,11 @@
+$kind: http-request
+url: "{{baseUrl}}/api/inventory/movements?maSP=93004&eventType=RECEIPT"
+method: GET
+headers:
+  Authorization: Bearer {{staffToken}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 200', () => pm.response.to.have.status(200));
+      const receiptMovements=pm.response.json().data.items.filter(item=>item.event_type==='RECEIPT'&&item.reference_type==='GOODS_RECEIPT'&&String(item.reference_id)===String(pm.collectionVariables.get('receiptId'))); pm.test('Receipt movement recorded once',()=>{pm.expect(receiptMovements).to.have.lengthOf(1);pm.expect(receiptMovements[0].delta).to.eql(2);});
+order: 14000

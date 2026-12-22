@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{baseUrl}}/api/cart/add"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{userToken}}
+body:
+  type: text
+  content: '{"maSP": 93003, "maSize": 92901, "soLuong": 1}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      const body=pm.response.json();
+      pm.test("Response contract", () => { pm.expect(body.success).to.eql(true); pm.expect(body.code).to.be.a("string"); });
+    language: text/javascript
+order: 25000

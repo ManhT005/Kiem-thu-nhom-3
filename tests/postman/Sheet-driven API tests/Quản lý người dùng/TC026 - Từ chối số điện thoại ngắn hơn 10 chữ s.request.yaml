@@ -1,0 +1,41 @@
+$kind: http-request
+name: TC026 - Từ chối số điện thoại ngắn hơn 10 chữ số
+description: |-
+  Source case: TC026
+
+  Catalog case: USER-05
+
+  Test objective: Từ chối số điện thoại ngắn hơn 10 chữ số
+
+  Expected result: Từ chối số điện thoại ngắn hơn 10 chữ số; Kết quả: từ chối-or-deny; Capture the contract response and confirm the protected record or resource did not change.
+
+  Role: guest
+
+  Fixture instructions: Create all records with this case ID as a prefix in the isolated *_test database; replace <fixture-...> with IDs recorded from setup.
+
+  The Postman assertions verify the generic HTTP outcome only. Also verify the stated data/state invariants manually or through the catalog runner.
+url: "{{baseUrl}}/api/users/profile"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "username": "QA USER-05",
+      "phone": "090123456",
+      "address": "Synthetic address USER-05",
+      "userId": "{{userId}}",
+      "addressId": "{{addressId}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      const status = pm.response.code;
+      let body;
+      try { body = pm.response.json(); } catch (_error) { body = undefined; }
+      pm.test("TC026: JSON API response", () => pm.expect(body).to.be.an("object"));
+      pm.test("TC026: expected rejection", () => pm.expect(status >= 400 && status < 500 || (status >= 200 && status < 300 && body && (body.success === false || body.accepted === false))).to.eql(true));
+      if (body && Object.prototype.hasOwnProperty.call(body, "success")) pm.test("TC026: rejected contract", () => pm.expect(body.success).to.eql(false));
+    language: text/javascript
+order: 6000

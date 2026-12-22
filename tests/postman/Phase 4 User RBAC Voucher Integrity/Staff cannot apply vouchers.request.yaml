@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/api/vouchers/validate"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{staffToken}}
+body:
+  type: text
+  content: "{}"
+scripts:
+  - type: afterResponse
+    code: pm.test('HTTP 403',()=>pm.response.to.have.status(403));
+order: 6000

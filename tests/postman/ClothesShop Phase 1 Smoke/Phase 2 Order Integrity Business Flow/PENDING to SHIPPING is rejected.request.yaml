@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{baseUrl}}/api/orders/{{transitionOrderId}}/status"
+method: PUT
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{staffToken}}
+body:
+  type: text
+  content: |-
+    {
+      "trangThai": "Đang giao"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 409', () => pm.response.to.have.status(409));
+      pm.test('invalid transition code', () => pm.expect(pm.response.json().code).to.eql('INVALID_ORDER_TRANSITION'));
+order: 21000

@@ -1,0 +1,11 @@
+$kind: http-request
+url: "{{baseUrl}}/api/orders/{{transitionOrderId}}/history"
+method: GET
+headers:
+  Authorization: Bearer {{userBToken}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 403', () => pm.response.to.have.status(403));
+      pm.test('access denied code', () => pm.expect(pm.response.json().code).to.eql('ORDER_ACCESS_DENIED'));
+order: 27000

@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/api/inventory/receipts/{{receiptId}}"
+method: PUT
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{staffToken}}
+body:
+  type: text
+  content: '{"items":[{"maSP":93004,"maSize":92901,"soLuongNhap":3,"donGiaNhap":0}]}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 409', () => pm.response.to.have.status(409));
+      pm.test('Immutable',()=>pm.expect(pm.response.json().code).to.eql('RECEIPT_IMMUTABLE'));
+order: 12000

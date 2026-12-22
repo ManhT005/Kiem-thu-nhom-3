@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{baseUrl}}/api/payments/momo/create"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{userToken}}
+body:
+  type: text
+  content: '{"orderId": 0}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 400", () => pm.response.to.have.status(400));
+      const body=pm.response.json();
+      pm.test("Response contract", () => { pm.expect(body.success).to.eql(false); pm.expect(body.code).to.be.a("string"); });
+    language: text/javascript
+order: 36000

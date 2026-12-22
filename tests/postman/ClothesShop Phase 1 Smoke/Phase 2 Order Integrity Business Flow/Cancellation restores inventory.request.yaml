@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{baseUrl}}/api/products/93004"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 200', () => pm.response.to.have.status(200));
+      const product = pm.response.json().data.product;
+      pm.test('stock restored once', () => pm.expect(product.sizes.find((size) => size.maSize === 92901).soLuongTon).to.eql(10));
+order: 16000

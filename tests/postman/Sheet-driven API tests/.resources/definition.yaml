@@ -1,0 +1,10 @@
+$kind: collection
+description: Generated from the test sheet and enriched by tests/catalog/test-cases.csv. Use only a local test instance and disposable fixtures. Non-API and multi-step cases run through the terminal catalog runner.
+scripts:
+  - type: http:beforeRequest
+    code: |-
+      const baseUrl = pm.environment.get("baseUrl") || "";
+      if (!/^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(baseUrl)) {
+        throw new Error("Safety check: baseUrl must point to a local test server (localhost/127.0.0.1).");
+      }
+    language: text/javascript

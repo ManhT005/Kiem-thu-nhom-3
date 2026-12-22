@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/api/admin/payments/reconciliation?from=2091-01-01&to=2091-01-05"
+method: GET
+headers:
+  Authorization: Bearer {{adminToken}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test("Envelope and code", () => { pm.expect(body.success).to.eql(true); pm.expect(body.code).to.be.a("string"); });
+      pm.test("Read-only exception oracle", () => { pm.expect(body.data.total).to.eql(1); pm.expect(body.data.items[0].reasons).to.eql(["REFUND_REQUIRED"]); pm.expect(JSON.stringify(body)).not.to.match(/signature|pay_url|request_id|email|token/i); });
+    language: text/javascript
+order: 25000

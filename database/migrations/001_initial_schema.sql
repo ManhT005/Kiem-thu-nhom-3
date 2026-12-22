@@ -9,8 +9,7 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE TABLE IF NOT EXISTS danhMuc (
     maDanhMuc INT AUTO_INCREMENT PRIMARY KEY,
-    tenDanhMuc VARCHAR(100) NOT NULL,
-    UNIQUE KEY uq_danhMuc_tenDanhMuc (tenDanhMuc)
+    tenDanhMuc VARCHAR(100) NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS `Size` (

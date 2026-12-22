@@ -1,0 +1,31 @@
+$kind: http-request
+name: TC124 - Khách không xem được chi tiết đơn hàng của người khác
+description: |-
+  Source case: TC124
+
+  Catalog case: ORDER-15
+
+  Test objective: Khách không xem được chi tiết đơn hàng của người khác
+
+  Expected result: Khách không xem được chi tiết đơn hàng của người khác; Kết quả: từ chối-or-deny; Capture the contract response and confirm the protected record or resource did not change.
+
+  Role: customerB
+
+  Fixture instructions: Create all records with this case ID as a prefix in the isolated *_test database; replace <fixture-...> with IDs recorded from setup.
+
+  The Postman assertions verify the generic HTTP outcome only. Also verify the stated data/state invariants manually or through the catalog runner.
+url: "{{baseUrl}}/api/orders/{{orderId}}/history"
+method: GET
+headers:
+  Authorization: Bearer {{userBToken}}
+scripts:
+  - type: afterResponse
+    code: |-
+      const status = pm.response.code;
+      let body;
+      try { body = pm.response.json(); } catch (_error) { body = undefined; }
+      pm.test("TC124: JSON API response", () => pm.expect(body).to.be.an("object"));
+      pm.test("TC124: expected rejection", () => pm.expect(status >= 400 && status < 500 || (status >= 200 && status < 300 && body && (body.success === false || body.accepted === false))).to.eql(true));
+      if (body && Object.prototype.hasOwnProperty.call(body, "success")) pm.test("TC124: rejected contract", () => pm.expect(body.success).to.eql(false));
+    language: text/javascript
+order: 20000

@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{baseUrl}}/api/admin/vouchers/2147483647"
+method: PUT
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{adminToken}}
+body:
+  type: text
+  content: '{"code": "P6-MISSING", "discountType": "FIXED", "discountValue": 500, "minimumOrderAmount": 0, "startAt": "2026-01-01T00:00:00Z", "endAt": "2091-01-01T00:00:00Z", "usageLimit": 10, "perUserLimit": 1, "enabled": true}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 404", () => pm.response.to.have.status(404));
+      const body=pm.response.json();
+      pm.test("Response contract", () => { pm.expect(body.success).to.eql(false); pm.expect(body.code).to.be.a("string"); });
+    language: text/javascript
+order: 34000

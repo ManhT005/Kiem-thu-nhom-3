@@ -1,0 +1,28 @@
+name: Sheet-Driven Local Test
+values:
+  - key: addressId
+    value: '1'
+  - key: adminToken
+    value: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6OTIwMDgsInJvbGUiOiJhZG1pbiIsInRva2VuX3ZlcnNpb24iOjAsImlhdCI6MTc5NzkxMTc4OCwiZXhwIjoxNzk4NTE2NTg4fQ.DsA0ObNKCnc8f04-S6j6daJ8VSMBArzwgpmecVOz_30'
+  - key: baseUrl
+    value: 'http://localhost:3000'
+  - key: categoryId
+    value: '1'
+  - key: orderId
+    value: '1'
+  - key: otherUserId
+    value: '92006'
+  - key: paymentMethodId
+    value: '1'
+  - key: productId
+    value: '93011'
+  - key: receiptId
+    value: '1'
+  - key: sizeId
+    value: '92901'
+  - key: staffToken
+    value: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6OTIwMDcsInJvbGUiOiJzdGFmZiIsInRva2VuX3ZlcnNpb24iOjAsImlhdCI6MTc5NzkxMTc4OCwiZXhwIjoxNzk4NTE2NTg4fQ.inMjdPngZqiSyqKXRu_IbhKE_BwiRxNMjgjth1jJeh8'
+  - key: userId
+    value: '92005'
+  - key: userToken
+    value: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6OTIwMDUsInJvbGUiOiJ1c2VyIiwidG9rZW5fdmVyc2lvbiI6MCwiaWF0IjoxNzk3OTExNzg3LCJleHAiOjE3OTg1MTY1ODd9.gv_7JWQcfQBoVl8lAFIO792jkDMSfAawntZwCm5FhKA'

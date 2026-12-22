@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/api/orders/create"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{userToken}}
+body:
+  type: text
+  content: '{"tenNguoiNhan":"Phase4 QA","sdt":"0900000000","diaChiGiaoHang":"QA address","maPTTT":92901,"voucherCode":"{{voucherCode}}","idempotencyKey":"p4-{{voucherCode}}","tongTien":1,"discountAmount":999999,"items":[{"maSP":93003,"maSize":92901,"soLuongMua":1,"gia":1}]}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 201',()=>pm.response.to.have.status(201));
+      const d=pm.response.json().data;pm.collectionVariables.set('orderId',d.maDonHang);pm.test('Snapshot',()=>{pm.expect(d.tongTien).to.eql(2500);pm.expect(d.discountAmount).to.eql(500);pm.expect(d.subtotalBeforeDiscount).to.eql(3000);});
+order: 10000

@@ -1,0 +1,11 @@
+$kind: http-request
+url: "{{baseUrl}}/api/inventory/receipts"
+method: GET
+headers:
+  Authorization: Bearer {{staffToken}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 401',()=>pm.response.to.have.status(401));
+      pm.test('Role revocation',()=>pm.expect(pm.response.json().code).to.eql('TOKEN_REVOKED'));
+order: 25000

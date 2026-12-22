@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{baseUrl}}/api/users/92004/role"
+method: PUT
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{adminToken}}
+body:
+  type: text
+  content: '{"role": "root"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 400", () => pm.response.to.have.status(400));
+      const body=pm.response.json();
+      pm.test("Response contract", () => { pm.expect(body.success).to.eql(false); pm.expect(body.code).to.be.a("string"); });
+    language: text/javascript
+order: 24000

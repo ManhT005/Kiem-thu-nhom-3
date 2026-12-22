@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/api/auth/login"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: '{"email":"phase2-user-a@example.test","password":"Phase2Test!"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 403',()=>pm.response.to.have.status(403));
+      pm.test('Locked login',()=>pm.expect(pm.response.json().code).to.eql('ACCOUNT_LOCKED'));
+order: 19000

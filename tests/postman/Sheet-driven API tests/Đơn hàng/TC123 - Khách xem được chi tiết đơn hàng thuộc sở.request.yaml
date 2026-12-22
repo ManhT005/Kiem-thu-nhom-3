@@ -1,0 +1,31 @@
+$kind: http-request
+name: TC123 - Khách xem được chi tiết đơn hàng thuộc sở hữu của mình
+description: |-
+  Source case: TC123
+
+  Catalog case: ORDER-14
+
+  Test objective: Khách xem được chi tiết đơn hàng thuộc sở hữu của mình
+
+  Expected result: Khách xem được chi tiết đơn hàng thuộc sở hữu của mình; Kết quả: accept-or-return-data; Verify the requested response and the corresponding persisted state or returned data.
+
+  Role: customer
+
+  Fixture instructions: Create all records with this case ID as a prefix in the isolated *_test database; replace <fixture-...> with IDs recorded from setup.
+
+  The Postman assertions verify the generic HTTP outcome only. Also verify the stated data/state invariants manually or through the catalog runner.
+url: "{{baseUrl}}/api/orders/{{orderId}}/history"
+method: GET
+headers:
+  Authorization: Bearer {{userToken}}
+scripts:
+  - type: afterResponse
+    code: |-
+      const status = pm.response.code;
+      let body;
+      try { body = pm.response.json(); } catch (_error) { body = undefined; }
+      pm.test("TC123: JSON API response", () => pm.expect(body).to.be.an("object"));
+      pm.test("TC123: expected successful response", () => pm.expect(status).to.be.within(200, 299));
+      if (body && Object.prototype.hasOwnProperty.call(body, "success")) pm.test("TC123: success contract", () => pm.expect(body.success).to.eql(true));
+    language: text/javascript
+order: 19000

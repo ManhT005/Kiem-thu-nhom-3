@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/api/inventory/receipts"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{staffToken}}
+body:
+  type: text
+  content: '{"items":[{"maSP":93004,"maSize":92901,"soLuongNhap":0,"donGiaNhap":-1}]}'
+scripts:
+  - type: afterResponse
+    code: pm.test('HTTP 400', () => pm.response.to.have.status(400));
+order: 17000

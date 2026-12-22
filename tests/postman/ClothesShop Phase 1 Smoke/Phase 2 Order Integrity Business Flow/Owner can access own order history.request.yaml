@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{baseUrl}}/api/orders/{{transitionOrderId}}/history"
+method: GET
+headers:
+  Authorization: Bearer {{userAToken}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 200', () => pm.response.to.have.status(200));
+      pm.test('history is an array', () => pm.expect(Array.isArray(pm.response.json().data)).to.be.true);
+      pm.test('history has transitions', () => pm.expect(pm.response.json().data.length).to.be.above(0));
+order: 26000

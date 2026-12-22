@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/api/vouchers/validate"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{userToken}}
+body:
+  type: text
+  content: '{"voucherCode":"{{voucherCode}}","subtotal":1,"items":[{"maSP":93003,"maSize":92901,"soLuongMua":1,"gia":1}]}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 200',()=>pm.response.to.have.status(200));
+      pm.test('Server preview',()=>{const d=pm.response.json().data;pm.expect(d.subtotalBeforeDiscount).to.eql(3000);pm.expect(d.discountAmount).to.eql(500);pm.expect(d.totalAfterDiscount).to.eql(2500);});
+order: 8000

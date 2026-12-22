@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{baseUrl}}/api/users/92004"
+method: DELETE
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{adminToken}}
+body:
+  type: text
+  content: '{"reason": "P6 self guard"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 409", () => pm.response.to.have.status(409));
+      const body=pm.response.json();
+      pm.test("Response contract", () => { pm.expect(body.success).to.eql(false); pm.expect(body.code).to.be.a("string"); });
+      pm.test("Self-management rejected",()=>pm.expect(body.code).to.eql("SELF_MANAGEMENT_FORBIDDEN"));
+    language: text/javascript
+order: 23000

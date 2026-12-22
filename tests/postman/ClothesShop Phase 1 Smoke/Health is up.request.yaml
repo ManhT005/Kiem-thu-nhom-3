@@ -1,0 +1,9 @@
+$kind: http-request
+url: "{{baseUrl}}/api/health"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 200', () => pm.response.to.have.status(200));
+      pm.test('SUCCESS contract', () => pm.expect(pm.response.json().code).to.eql('SUCCESS'));
+order: 1000

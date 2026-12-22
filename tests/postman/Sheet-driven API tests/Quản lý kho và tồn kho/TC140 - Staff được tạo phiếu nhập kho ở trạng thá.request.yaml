@@ -1,0 +1,50 @@
+$kind: http-request
+name: TC140 - Staff được tạo phiếu nhập kho ở trạng thái DRAFT
+description: |-
+  Source case: TC140
+
+  Catalog case: INV-02
+
+  Test objective: Staff được tạo phiếu nhập kho ở trạng thái DRAFT
+
+  Expected result: Staff được tạo phiếu nhập kho ở trạng thái DRAFT; Kết quả: accept-or-return-data; Verify the requested response and the corresponding persisted state or returned data.
+
+  Role: staff
+
+  Fixture instructions: Create all records with this case ID as a prefix in the isolated *_test database; replace <fixture-...> with IDs recorded from setup.
+
+  The Postman assertions verify the generic HTTP outcome only. Also verify the stated data/state invariants manually or through the catalog runner.
+url: "{{baseUrl}}/api/inventory/receipts"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{staffToken}}
+body:
+  type: json
+  content: |-
+    {
+      "maSP": "{{productId}}",
+      "maSize": "{{sizeId}}",
+      "soLuongTon": 5,
+      "items": [
+        {
+          "maSP": "{{productId}}",
+          "maSize": "{{sizeId}}",
+          "soLuongNhap": 5,
+          "donGiaNhap": 100
+        }
+      ],
+      "reason": "QA INV-02",
+      "idempotencyKey": "qa-INV-02-<uuid>"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      const status = pm.response.code;
+      let body;
+      try { body = pm.response.json(); } catch (_error) { body = undefined; }
+      pm.test("TC140: JSON API response", () => pm.expect(body).to.be.an("object"));
+      pm.test("TC140: expected successful response", () => pm.expect(status).to.be.within(200, 299));
+      if (body && Object.prototype.hasOwnProperty.call(body, "success")) pm.test("TC140: success contract", () => pm.expect(body.success).to.eql(true));
+    language: text/javascript
+order: 2000

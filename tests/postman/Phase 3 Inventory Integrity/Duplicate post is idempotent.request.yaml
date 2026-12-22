@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/api/inventory/receipts/{{receiptId}}/post"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{staffToken}}
+body:
+  type: text
+  content: "{}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 200', () => pm.response.to.have.status(200));
+      pm.test('Duplicate',()=>pm.expect(pm.response.json().data.duplicate).to.eql(true));
+order: 11000

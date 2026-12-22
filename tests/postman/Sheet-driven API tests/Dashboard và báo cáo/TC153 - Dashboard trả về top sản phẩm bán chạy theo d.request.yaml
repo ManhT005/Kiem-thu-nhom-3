@@ -1,0 +1,31 @@
+$kind: http-request
+name: TC153 - Dashboard trả về top sản phẩm bán chạy theo dữ liệu đơn hàng
+description: |-
+  Source case: TC153
+
+  Catalog case: DASH-07
+
+  Test objective: Dashboard trả về top sản phẩm bán chạy theo dữ liệu đơn hàng
+
+  Expected result: Dashboard trả về top sản phẩm bán chạy theo dữ liệu đơn hàng; Kết quả: accept-or-return-data; Verify the requested response and the corresponding persisted state or returned data.
+
+  Role: admin
+
+  Fixture instructions: Create all records with this case ID as a prefix in the isolated *_test database; replace <fixture-...> with IDs recorded from setup.
+
+  The Postman assertions verify the generic HTTP outcome only. Also verify the stated data/state invariants manually or through the catalog runner.
+url: "{{baseUrl}}/api/admin/dashboard/top-products?from=2091-01-01&to=2091-01-08&limit=5&sort=quantity"
+method: GET
+headers:
+  Authorization: Bearer {{adminToken}}
+scripts:
+  - type: afterResponse
+    code: |-
+      const status = pm.response.code;
+      let body;
+      try { body = pm.response.json(); } catch (_error) { body = undefined; }
+      pm.test("TC153: JSON API response", () => pm.expect(body).to.be.an("object"));
+      pm.test("TC153: expected successful response", () => pm.expect(status).to.be.within(200, 299));
+      if (body && Object.prototype.hasOwnProperty.call(body, "success")) pm.test("TC153: success contract", () => pm.expect(body.success).to.eql(true));
+    language: text/javascript
+order: 7000

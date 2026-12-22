@@ -1,0 +1,9 @@
+$kind: http-request
+url: "{{baseUrl}}/api/orders/1/status"
+method: PUT
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 401', () => pm.response.to.have.status(401));
+      pm.test('UNAUTHENTICATED code', () => pm.expect(pm.response.json().code).to.eql('UNAUTHENTICATED'));
+order: 4000

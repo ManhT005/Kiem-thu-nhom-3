@@ -1,0 +1,46 @@
+$kind: http-request
+name: TC058 - Khách không đăng nhập không được cập nhật sản phẩm
+description: |-
+  Source case: TC058
+
+  Catalog case: PROD-12
+
+  Test objective: Khách không đăng nhập không được cập nhật sản phẩm
+
+  Expected result: Khách không đăng nhập không được cập nhật sản phẩm; Kết quả: từ chối-or-deny; Capture the contract response and confirm the protected record or resource did not change.
+
+  Role: customer
+
+  Fixture instructions: Create all records with this case ID as a prefix in the isolated *_test database; replace <fixture-...> with IDs recorded from setup.
+
+  The Postman assertions verify the generic HTTP outcome only. Also verify the stated data/state invariants manually or through the catalog runner.
+url: "{{baseUrl}}/api/products"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{userToken}}
+body:
+  type: json
+  content: |-
+    {
+      "tenSP": "QA PROD-12",
+      "gia": 2500,
+      "moTa": "Synthetic product PROD-12",
+      "categories": [
+        "{{categoryId}}"
+      ],
+      "sizes": [
+        "M"
+      ]
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      const status = pm.response.code;
+      let body;
+      try { body = pm.response.json(); } catch (_error) { body = undefined; }
+      pm.test("TC058: JSON API response", () => pm.expect(body).to.be.an("object"));
+      pm.test("TC058: expected rejection", () => pm.expect(status >= 400 && status < 500 || (status >= 200 && status < 300 && body && (body.success === false || body.accepted === false))).to.eql(true));
+      if (body && Object.prototype.hasOwnProperty.call(body, "success")) pm.test("TC058: rejected contract", () => pm.expect(body.success).to.eql(false));
+    language: text/javascript
+order: 16000

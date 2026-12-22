@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/api/orders/create"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{otherToken}}
+body:
+  type: text
+  content: '{"tenNguoiNhan":"Phase4 QA","sdt":"0900000000","diaChiGiaoHang":"QA address","maPTTT":92901,"voucherCode":"{{voucherCode}}","idempotencyKey":"p4-other-{{voucherCode}}","tongTien":1,"discountAmount":999999,"items":[{"maSP":93003,"maSize":92901,"soLuongMua":1,"gia":1}]}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 409',()=>pm.response.to.have.status(409));
+      pm.test('Usage exhausted',()=>pm.expect(pm.response.json().code).to.eql('VOUCHER_USAGE_LIMIT'));
+order: 13000

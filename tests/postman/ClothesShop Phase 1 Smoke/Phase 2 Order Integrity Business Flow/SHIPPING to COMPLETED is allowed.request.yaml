@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{baseUrl}}/api/orders/{{transitionOrderId}}/status"
+method: PUT
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{staffToken}}
+body:
+  type: text
+  content: |-
+    {
+      "trangThai": "Hoàn thành"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 200', () => pm.response.to.have.status(200));
+      pm.test('status completed', () => pm.expect(pm.response.json().data.trangThai).to.eql('Hoàn thành'));
+order: 24000

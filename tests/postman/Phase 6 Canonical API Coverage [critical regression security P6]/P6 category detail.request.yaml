@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/api/categories/{{p6CategoryId}}"
+method: GET
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{adminToken}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      const body=pm.response.json();
+      pm.test("Response contract", () => { pm.expect(body.success).to.eql(true); pm.expect(body.code).to.be.a("string"); });
+      pm.test("Category name",()=>pm.expect(body.category.tenDanhMuc).to.eql("P6 isolated category"));
+    language: text/javascript
+order: 9000

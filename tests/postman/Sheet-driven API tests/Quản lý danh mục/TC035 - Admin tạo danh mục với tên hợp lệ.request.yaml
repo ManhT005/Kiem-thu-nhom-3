@@ -1,0 +1,38 @@
+$kind: http-request
+description: |-
+  Source case: TC035
+
+  Catalog case: CAT-04
+
+  Test objective: Admin tạo danh mục với tên hợp lệ
+
+  Expected result: Admin tạo danh mục với tên hợp lệ; Kết quả: accept-or-return-data; Verify the requested response and the corresponding persisted state or returned data.
+
+  Role: admin
+
+  Fixture instructions: Create all records with this case ID as a prefix in the isolated *_test database; replace <fixture-...> with IDs recorded from setup.
+
+  The Postman assertions verify the generic HTTP outcome only. Also verify the stated data/state invariants manually or through the catalog runner.
+url: "{{baseUrl}}/api/categories"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{adminToken}}
+body:
+  type: json
+  content: |-
+    {
+      "tenDanhMuc": "QA CAT-04",
+      "categoryId": "{{categoryId}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      const status = pm.response.code;
+      let body;
+      try { body = pm.response.json(); } catch (_error) { body = undefined; }
+      pm.test("TC035: JSON API response", () => pm.expect(body).to.be.an("object"));
+      pm.test("TC035: expected successful response", () => pm.expect(status).to.be.within(200, 299));
+      if (body && Object.prototype.hasOwnProperty.call(body, "success")) pm.test("TC035: success contract", () => pm.expect(body.success).to.eql(true));
+    language: text/javascript
+order: 5000

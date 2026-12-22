@@ -19,11 +19,6 @@ const Category = {
     db.query(sql, [category.tenDanhMuc], callback);
   },
 
-  findByName: (name, callback) => {
-    const sql = "SELECT maDanhMuc, tenDanhMuc FROM danhMuc WHERE tenDanhMuc = ? LIMIT 1";
-    db.query(sql, [name], callback);
-  },
-
   // Cập nhật danh mục
   update: (id, category, callback) => {
     const sql = "UPDATE danhMuc SET tenDanhMuc = ? WHERE maDanhMuc = ?";

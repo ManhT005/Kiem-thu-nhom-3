@@ -1,0 +1,11 @@
+$kind: http-request
+url: "{{baseUrl}}/api/orders/{{transitionOrderId}}/history"
+method: GET
+headers:
+  Authorization: Bearer {{staffToken}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 200', () => pm.response.to.have.status(200));
+      pm.test('staff history is array', () => pm.expect(Array.isArray(pm.response.json().data)).to.be.true);
+order: 28000

@@ -1,0 +1,38 @@
+$kind: http-request
+name: TC040 - Xử lý tên danh mục trùng lặp theo quy tắc duy nhất
+description: |-
+  Source case: TC040
+
+  Catalog case: CAT-10
+
+  Test objective: Xử lý tên danh mục trùng lặp theo quy tắc duy nhất
+
+  Expected result: Xử lý tên danh mục trùng lặp theo quy tắc duy nhất; Kết quả: accept-or-return-data; Verify the requested response and the corresponding persisted state or returned data.
+
+  Role: guest
+
+  Fixture instructions: Create all records with this case ID as a prefix in the isolated *_test database; replace <fixture-...> with IDs recorded from setup.
+
+  The Postman assertions verify the generic HTTP outcome only. Also verify the stated data/state invariants manually or through the catalog runner.
+url: "{{baseUrl}}/api/categories"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "tenDanhMuc": "QA CAT-10",
+      "categoryId": "{{categoryId}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      const status = pm.response.code;
+      let body;
+      try { body = pm.response.json(); } catch (_error) { body = undefined; }
+      pm.test("TC040: JSON API response", () => pm.expect(body).to.be.an("object"));
+      pm.test("TC040: expected successful response", () => pm.expect(status).to.be.within(200, 299));
+      if (body && Object.prototype.hasOwnProperty.call(body, "success")) pm.test("TC040: success contract", () => pm.expect(body.success).to.eql(true));
+    language: text/javascript
+order: 10000

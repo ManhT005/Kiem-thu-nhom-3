@@ -1,0 +1,14 @@
+$kind: http-request
+name: P5-R-009 dashboard/summary userToken
+url: "{{baseUrl}}/api/admin/dashboard/summary?from=2091-01-01&to=2091-01-05"
+method: GET
+headers:
+  Authorization: Bearer {{userToken}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 403", () => pm.response.to.have.status(403));
+      const body = pm.response.json();
+      pm.test("Envelope and code", () => { pm.expect(body.success).to.eql(false); pm.expect(body.code).to.be.a("string"); });
+    language: text/javascript
+order: 5000

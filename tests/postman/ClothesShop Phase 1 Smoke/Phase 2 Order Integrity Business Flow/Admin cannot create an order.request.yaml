@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/api/orders/create"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{adminToken}}
+body:
+  type: text
+  content: "{}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 403', () => pm.response.to.have.status(403));
+      pm.test('FORBIDDEN code', () => pm.expect(pm.response.json().code).to.eql('FORBIDDEN'));
+order: 7000

@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/api/auth/login"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: '{"email": "phase2-admin@example.test", "password": "Phase2Test!"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Login success", () => pm.response.to.have.status(200));
+      pm.environment.set("adminToken", pm.response.json().token);
+    language: text/javascript
+order: 3000

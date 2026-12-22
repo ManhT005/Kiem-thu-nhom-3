@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/api/inventory/receipts"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{staffToken}}
+body:
+  type: text
+  content: '{"note":"Newman Phase 3 receipt","items":[{"maSP":93004,"maSize":92901,"soLuongNhap":2,"donGiaNhap":"0.01"}]}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 201', () => pm.response.to.have.status(201));
+      const receipt=pm.response.json().data; pm.collectionVariables.set('receiptId',receipt.maPhieuNhap); pm.test('Draft and exact cost',()=>{pm.expect(receipt.status).to.eql('DRAFT');pm.expect(Number(receipt.total_amount)).to.eql(0.02);});
+order: 8000
