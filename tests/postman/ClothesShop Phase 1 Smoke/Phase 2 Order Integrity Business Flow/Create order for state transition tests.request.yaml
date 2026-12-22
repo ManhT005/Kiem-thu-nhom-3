@@ -1,0 +1,22 @@
+$kind: http-request
+url: "{{baseUrl}}/api/orders/create"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{userAToken}}
+body:
+  type: text
+  content: |-
+    {
+      "tenNguoiNhan": "Phase 2 Recipient",
+      "sdt": "0900000000",
+      "diaChiGiaoHang": "Test address",
+      "maPTTT": 92901,
+      "items": [{ "maSP": 93004, "maSize": 92901, "soLuongMua": 1 }]
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 201', () => pm.response.to.have.status(201));
+      pm.collectionVariables.set('transitionOrderId', pm.response.json().data.maDonHang);
+order: 20000

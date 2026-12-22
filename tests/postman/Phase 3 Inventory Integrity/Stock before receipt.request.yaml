@@ -1,0 +1,9 @@
+$kind: http-request
+url: "{{baseUrl}}/api/products/93004"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 200', () => pm.response.to.have.status(200));
+      pm.collectionVariables.set('beforeStock',pm.response.json().data.product.sizes.find(s=>s.maSize===92901).soLuongTon);
+order: 7000

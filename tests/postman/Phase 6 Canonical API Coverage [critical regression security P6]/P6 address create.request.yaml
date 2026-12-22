@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{baseUrl}}/api/users/address"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{userToken}}
+body:
+  type: text
+  content: '{"address": "P6 address"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      const body=pm.response.json();
+      pm.test("Response contract", () => { pm.expect(body.success).to.eql(true); pm.expect(body.code).to.be.a("string"); });
+      pm.environment.set("p6AddressId",body.id);
+    language: text/javascript
+order: 18000

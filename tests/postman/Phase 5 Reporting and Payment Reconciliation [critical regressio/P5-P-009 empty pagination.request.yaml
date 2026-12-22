@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/api/admin/payments/reconciliation?from=2091-01-01&to=2091-01-05&page=2&limit=1"
+method: GET
+headers:
+  Authorization: Bearer {{adminToken}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test("Envelope and code", () => { pm.expect(body.success).to.eql(true); pm.expect(body.code).to.be.a("string"); });
+      pm.test("No second result", () => pm.expect(body.data.items).to.have.lengthOf(0));
+    language: text/javascript
+order: 27000

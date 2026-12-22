@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/api/admin/users/92003/role"
+method: PUT
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{adminToken}}
+body:
+  type: text
+  content: '{"role":"user","reason":"QA role change"}'
+scripts:
+  - type: afterResponse
+    code: pm.test('HTTP 200',()=>pm.response.to.have.status(200));
+order: 24000

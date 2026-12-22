@@ -1,0 +1,11 @@
+$kind: http-request
+url: "{{baseUrl}}/api/orders/all"
+method: GET
+headers:
+  Authorization: Bearer {{userAToken}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 403', () => pm.response.to.have.status(403));
+      pm.test('FORBIDDEN code', () => pm.expect(pm.response.json().code).to.eql('FORBIDDEN'));
+order: 11000

@@ -1,0 +1,38 @@
+$kind: http-request
+description: |-
+  Source case: TC009
+
+  Catalog case: AUTH-09
+
+  Test objective: Từ chối mật khẩu dài hơn 32 ký tự
+
+  Expected result: Từ chối mật khẩu dài hơn 32 ký tự; Kết quả: từ chối-or-deny; Capture the contract response and confirm the protected record or resource did not change.
+
+  Role: guest
+
+  Fixture instructions: Create all records with this case ID as a prefix in the isolated *_test database; replace <fixture-...> with IDs recorded from setup.
+
+  The Postman assertions verify the generic HTTP outcome only. Also verify the stated data/state invariants manually or through the catalog runner.
+url: "{{baseUrl}}/api/auth/register"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "ten": "QA AUTH-09",
+      "email": "qa-auth-09@example.test",
+      "matKhau": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      const status = pm.response.code;
+      let body;
+      try { body = pm.response.json(); } catch (_error) { body = undefined; }
+      pm.test("TC009: JSON API response", () => pm.expect(body).to.be.an("object"));
+      pm.test("TC009: expected rejection", () => pm.expect(status >= 400 && status < 500 || (status >= 200 && status < 300 && body && (body.success === false || body.accepted === false))).to.eql(true));
+      if (body && Object.prototype.hasOwnProperty.call(body, "success")) pm.test("TC009: rejected contract", () => pm.expect(body.success).to.eql(false));
+    language: text/javascript
+order: 9000

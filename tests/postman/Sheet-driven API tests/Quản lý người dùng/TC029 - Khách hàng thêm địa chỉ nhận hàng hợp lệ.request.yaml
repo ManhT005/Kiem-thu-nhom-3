@@ -1,0 +1,41 @@
+$kind: http-request
+description: |-
+  Source case: TC029
+
+  Catalog case: USER-08
+
+  Test objective: Khách hàng thêm địa chỉ nhận hàng hợp lệ
+
+  Expected result: Khách hàng thêm địa chỉ nhận hàng hợp lệ; Kết quả: accept-or-return-data; Verify the requested response and the corresponding persisted state or returned data.
+
+  Role: customer
+
+  Fixture instructions: Create all records with this case ID as a prefix in the isolated *_test database; replace <fixture-...> with IDs recorded from setup.
+
+  The Postman assertions verify the generic HTTP outcome only. Also verify the stated data/state invariants manually or through the catalog runner.
+url: "{{baseUrl}}/api/users/address"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{userToken}}
+body:
+  type: json
+  content: |-
+    {
+      "username": "QA USER-08",
+      "phone": "0901234567",
+      "address": "Synthetic address USER-08",
+      "userId": "{{userId}}",
+      "addressId": "{{addressId}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      const status = pm.response.code;
+      let body;
+      try { body = pm.response.json(); } catch (_error) { body = undefined; }
+      pm.test("TC029: JSON API response", () => pm.expect(body).to.be.an("object"));
+      pm.test("TC029: expected successful response", () => pm.expect(status).to.be.within(200, 299));
+      if (body && Object.prototype.hasOwnProperty.call(body, "success")) pm.test("TC029: success contract", () => pm.expect(body.success).to.eql(true));
+    language: text/javascript
+order: 9000

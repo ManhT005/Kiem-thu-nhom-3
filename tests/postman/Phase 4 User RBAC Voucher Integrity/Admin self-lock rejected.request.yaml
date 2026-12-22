@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/api/admin/users/92004/lock"
+method: PUT
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{adminToken}}
+body:
+  type: text
+  content: '{"reason":"QA self"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 409',()=>pm.response.to.have.status(409));
+      pm.test('Self guard',()=>pm.expect(pm.response.json().code).to.eql('SELF_MANAGEMENT_FORBIDDEN'));
+order: 29000

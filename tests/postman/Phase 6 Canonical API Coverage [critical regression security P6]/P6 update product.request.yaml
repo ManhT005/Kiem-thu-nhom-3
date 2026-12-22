@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{baseUrl}}/api/products/{{p6ProductId}}"
+method: PUT
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{adminToken}}
+body:
+  type: text
+  content: '{"tenSP": "P6 edited product", "gia": 4000, "sizes": []}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      const body=pm.response.json();
+      pm.test("Response contract", () => { pm.expect(body.success).to.eql(true); pm.expect(body.code).to.be.a("string"); });
+    language: text/javascript
+order: 14000

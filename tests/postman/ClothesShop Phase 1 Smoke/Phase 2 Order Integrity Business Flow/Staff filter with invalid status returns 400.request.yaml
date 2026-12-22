@@ -1,0 +1,11 @@
+$kind: http-request
+url: "{{baseUrl}}/api/orders/admin/filter?trangThai=InvalidStatus"
+method: GET
+headers:
+  Authorization: Bearer {{staffToken}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 400', () => pm.response.to.have.status(400));
+      pm.test('error code', () => pm.expect(pm.response.json().code).to.eql('VALIDATION_ERROR'));
+order: 30000

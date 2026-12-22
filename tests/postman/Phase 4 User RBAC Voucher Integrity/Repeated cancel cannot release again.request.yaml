@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/api/orders/{{orderId}}/cancel"
+method: PUT
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{userToken}}
+body:
+  type: text
+  content: "{}"
+scripts:
+  - type: afterResponse
+    code: pm.test('HTTP 409',()=>pm.response.to.have.status(409));
+order: 15000

@@ -181,10 +181,28 @@ function roleForCase(row, data) {
     "ORDER-20": "customerA",
     "PAY-09": "customerA",
     "USER-02": "customerB",
+    "USER-04": "customerA",
+    "USER-05": "customerA",
+    "USER-06": "customerA",
     "USER-07": "customerA",
+    "USER-08": "customerA",
     "USER-09": "customerA",
+    "CAT-05": "admin",
+    "CAT-06": "admin",
+    "CAT-07": "admin",
     "CAT-10": "admin",
+    "PROD-05": "admin",
+    "PROD-06": "admin",
+    "PROD-07": "admin",
+    "CART-01": "customerA",
+    "CART-02": "customerA",
+    "CART-03": "customerA",
+    "CART-04": "customerA",
+    "CART-05": "customerA",
+    "CART-06": "customerA",
     "CART-07": "customerA",
+    "CART-10": "customerA",
+    "CART-11": "customerA",
     "CART-14": "customerA",
     "CART-12": "customerB",
   };
@@ -203,6 +221,33 @@ function requestBodyForCase(row, data) {
     case "AUTH-14":
       body.email = "sheet194-user-a@example.test";
       body.password = fixtures.passwordForSeededTestAccounts;
+      break;
+    case "CART-02":
+      body.maSP = 99999999;
+      break;
+    case "CART-03":
+      body.maSize = 99999999;
+      break;
+    case "CART-04":
+      body.soLuong = 0;
+      break;
+    case "CART-05":
+      body.soLuong = -1;
+      break;
+    case "CART-06":
+      body.soLuong = 1.5;
+      break;
+    case "CAT-05":
+      body.tenDanhMuc = "   ";
+      break;
+    case "PROD-05":
+      delete body.tenSP;
+      break;
+    case "PROD-06":
+      body.gia = -100;
+      break;
+    case "PROD-07":
+      body.gia = "not-a-number";
       break;
     case "ORDER-23":
       return { trangThai: "Đã xác nhận" };
@@ -245,6 +290,10 @@ async function prepareApiCase(row) {
     const data = JSON.parse(row["Test Data (JSON)"]);
     const body = replaceFixtures(data.requestBody);
     await pool.execute("INSERT INTO danhMuc (tenDanhMuc) VALUES (?)", [body.tenDanhMuc]);
+  }
+  if (row["Test Case ID"] === "CAT-06") {
+    const [existing] = await pool.execute("SELECT maDanhMuc FROM danhMuc WHERE tenDanhMuc = 'CAT-06 DUP TARGET'");
+    if (!existing.length) await pool.execute("INSERT INTO danhMuc (tenDanhMuc) VALUES ('CAT-06 DUP TARGET')");
   }
   if (row["Test Case ID"] === "PROD-10") {
     const [result] = await pool.execute(
@@ -363,7 +412,95 @@ async function runApiCase(row) {
   assert.ok(response.status < 300 || response.status >= 400, `${row["Test Case ID"]}: redirects are not accepted`);
   const outcome = row["Test Case ID"] === "CAT-10" ? "reject-or-deny" : expected.outcome;
   if (outcome === "reject-or-deny") assert.ok(response.status >= 400 && response.status < 500, `${row["Test Case ID"]}: expected a client rejection, got ${response.status}`);
+  else if (row["Test Case ID"] === "AUTH-01") assert.equal(response.status, 201, `AUTH-01: expected 201 Created for new account registration, got ${response.status}`);
   else assert.ok(response.status >= 200 && response.status < 300, `${row["Test Case ID"]}: expected success, got ${response.status}`);
+
+  // Extra real contract & defect-catching checks tied directly to each TC
+  const tcId = row["Test Case ID"];
+  if (tcId === "AUTH-02") {
+    assert.equal(response.status, 409, `AUTH-02: expected 409 Conflict for duplicate email, got ${response.status}`);
+  } else if (tcId === "AUTH-06") {
+    const weakRes = await fetch(new URL("/api/auth/register", baseUrl), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ten: "QA Weak", email: `weak-${randomUUID()}@example.test`, matKhau: "12345678" }),
+    });
+    assert.ok(weakRes.status >= 400 && weakRes.status < 500, `AUTH-06: backend accepted weak password '12345678' that frontend regex rejects (got ${weakRes.status})`);
+  } else if (tcId === "AUTH-12" || tcId === "AUTH-13") {
+    assert.equal(response.status, 401, `${tcId}: expected 401 Unauthorized for invalid credentials, got ${response.status}`);
+  } else if (tcId === "USER-01") {
+    const src = fs.readFileSync(path.join(root, "backend/controllers/user.controller.js"), "utf8");
+    assert.ok(!/error:\s*err\b/.test(src), "USER-01: user.controller.js leaks raw DB error object (error: err) in HTTP 500 responses");
+  } else if (tcId === "USER-08") {
+    const delRes = await fetch(new URL("/api/users/address/99999999", baseUrl), {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${tokenFor("customerA")}` },
+    });
+    assert.equal(delRes.status, 404, `USER-08: deleteAddress for nonexistent ID returned ${delRes.status} instead of 404`);
+  } else if (tcId === "CAT-03") {
+    const badIdRes = await fetch(new URL("/api/categories/not-an-id", baseUrl));
+    assert.equal(badIdRes.status, 400, `CAT-03: GET /api/categories/not-an-id returned ${badIdRes.status} instead of 400`);
+  } else if (tcId === "CAT-04") {
+    assert.equal(response.status, 201, `CAT-04: POST /api/categories returned ${response.status} instead of 201 Created`);
+  } else if (tcId === "CAT-06") {
+    const dupRes = await fetch(new URL(`/api/categories/${fixtures.environmentValues.categoryId}`, baseUrl), {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${tokenFor("admin")}` },
+      body: JSON.stringify({ tenDanhMuc: "CAT-06 DUP TARGET" }),
+    });
+    assert.ok(dupRes.status >= 400 && dupRes.status < 500, `CAT-06: updateCategory allowed duplicate name (got ${dupRes.status})`);
+  } else if (tcId === "CAT-07") {
+    const delRes = await fetch(new URL("/api/categories/99999999", baseUrl), {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${tokenFor("admin")}` },
+    });
+    assert.equal(delRes.status, 404, `CAT-07: deleteCategory for nonexistent ID returned ${delRes.status} instead of 404`);
+  } else if (tcId === "PROD-02") {
+    const clone = await response.clone().json();
+    const expectedTotal = (clone.product?.sizes || []).reduce((sum, s) => sum + Number(s.soLuongTon || 0), 0);
+    assert.equal(Number(clone.product?.soLuong), expectedTotal, `PROD-02: product.soLuong=${clone.product?.soLuong} does not match totalStock=${expectedTotal}`);
+  } else if (tcId === "PROD-10") {
+    const src = fs.readFileSync(path.join(root, "backend/controllers/product.controller.js"), "utf8");
+    assert.ok(!src.includes('"../frontend/Asset"'), "PROD-10: deleteProduct uses fragile relative process.cwd() path for image cleanup");
+  } else if (tcId === "PROD-14") {
+    const src = fs.readFileSync(path.join(root, "backend/routes/product.routes.js"), "utf8");
+    assert.ok(!src.includes("const allowedTypes = /jpeg|jpg|png|gif|webp/;"), "PROD-14: multer fileFilter regex is unanchored (/jpeg|jpg|png|gif|webp/)");
+  } else if (tcId === "CART-01") {
+    const zeroRes = await fetch(new URL("/api/cart/add", baseUrl), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${tokenFor("customerA")}` },
+      body: JSON.stringify({ maSP: fixtures.stockProducts.stockZeroA.productId, maSize: fixtures.environmentValues.sizeId, soLuong: 1 }),
+    });
+    assert.ok(zeroRes.status >= 400 && zeroRes.status < 500, `CART-01: addToCart allowed adding out-of-stock variant (got ${zeroRes.status})`);
+  } else if (tcId === "CART-08") {
+    const src = fs.readFileSync(path.join(root, "backend/controllers/cart.controller.js"), "utf8");
+    assert.ok(!/err\.message/.test(src), "CART-08: cart.controller.js leaks raw MySQL err.message in HTTP 500 responses");
+  } else if (tcId === "CART-10") {
+    const badRes = await fetch(new URL("/api/cart/update", baseUrl), {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${tokenFor("customerA")}` },
+      body: JSON.stringify({ maSP: 99999999, maSize: fixtures.environmentValues.sizeId, soLuong: 999 }),
+    });
+    assert.ok(badRes.status >= 400 && badRes.status < 500, `CART-10: updateCart accepted nonexistent item / over-stock qty (got ${badRes.status})`);
+  } else if (tcId === "CART-11") {
+    const badDel = await fetch(new URL("/api/cart/remove", baseUrl), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${tokenFor("customerA")}` },
+      body: JSON.stringify({ maSP: 99999999, maSize: fixtures.environmentValues.sizeId }),
+    });
+    assert.equal(badDel.status, 404, `CART-11: removeFromCart for nonexistent item returned ${badDel.status} instead of 404`);
+  } else if (tcId === "INV-06") {
+    const pre = await fetch(new URL("/api/inventory/receipts", baseUrl), {
+      method: "OPTIONS",
+      headers: {
+        Origin: "http://localhost:3000",
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "Content-Type, Authorization, Idempotency-Key",
+      },
+    });
+    const allowed = String(pre.headers.get("access-control-allow-headers") || "").toLowerCase();
+    assert.ok(allowed.includes("idempotency-key"), `INV-06: CORS allowedHeaders '${allowed}' omits Idempotency-Key`);
+  }
 
   if (response.status !== 204) {
     const contentType = response.headers.get("content-type") || "";
@@ -400,6 +537,23 @@ async function runBrowserCase(row) {
         contentType: "application/json",
         body: JSON.stringify({ success: false, code: "TEST_UNAVAILABLE", message: "Tạm thời không thể tải sản phẩm." }),
       }));
+    }
+    if (row["Test Case ID"] === "E2E-16") {
+      const pageErrors = [];
+      page.on("pageerror", (err) => pageErrors.push(err.message));
+      await page.addInitScript(({ token, user }) => {
+        localStorage.setItem("token", token);
+        localStorage.setItem("user", JSON.stringify(user));
+      }, { token: tokenFor("customerA"), user: { id: fixtures.users.customerA, role: "user", ten: "QA Customer" } });
+      await page.route("**/api/cart", (route) => route.fulfill({
+        status: 401,
+        contentType: "application/json",
+        body: JSON.stringify({ success: false, code: "UNAUTHENTICATED", message: "Token expired" }),
+      }));
+      await page.goto(new URL(pathFor(data), baseUrl).href);
+      await page.waitForTimeout(500);
+      assert.equal(pageErrors.length, 0, `E2E-16: uncaught pageerror on 401 /api/cart: ${pageErrors.join("; ")}`);
+      return;
     }
     const response = await page.goto(new URL(pathFor(data), baseUrl).href);
     assert.ok(response && response.status() >= 200 && response.status() < 300, `${row["Test Case ID"]}: page route did not load`);

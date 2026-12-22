@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/api/admin/vouchers"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{adminToken}}
+body:
+  type: text
+  content: '{"code":"{{voucherCode}}","discountType":"FIXED","discountValue":500,"minimumOrderAmount":0,"startAt":"{{voucherStart}}","endAt":"{{voucherEnd}}","usageLimit":1,"perUserLimit":1,"enabled":true}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 201',()=>pm.response.to.have.status(201));
+      pm.collectionVariables.set('voucherId',pm.response.json().data.maGiamGia);
+order: 7000

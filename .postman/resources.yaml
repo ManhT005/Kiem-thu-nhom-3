@@ -1,0 +1,17 @@
+# Use this workspace to collaborate
+workspace:
+  id: c0946b8f-ba42-4883-adc2-610092bc2901
+
+localResources:
+  collections:
+    - ../tests/postman/ClothesShop Phase 1 Smoke
+    - ../tests/postman/Phase 3 Inventory Integrity
+    - ../tests/postman/Phase 4 User RBAC Voucher Integrity
+    - ../tests/postman/Phase 5 Reporting and Payment Reconciliation [critical
+      regressio
+    - ../tests/postman/Phase 6 Canonical API Coverage [critical regression
+      security P6]
+    - ../tests/postman/Sheet-driven API tests
+  environments:
+    - ../tests/postman/ClothesShop Local.environment.yaml
+    - ../tests/postman/Sheet-Driven Local Test.environment.yaml

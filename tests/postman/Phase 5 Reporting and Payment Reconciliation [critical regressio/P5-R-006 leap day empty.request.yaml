@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/api/admin/dashboard/revenue-chart?from=2024-02-28&to=2024-03-02"
+method: GET
+headers:
+  Authorization: Bearer {{adminToken}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test("Envelope and code", () => { pm.expect(body.success).to.eql(true); pm.expect(body.code).to.be.a("string"); });
+      pm.test("Leap zero buckets", () => { pm.expect(body.data.buckets).to.have.lengthOf(3); pm.expect(body.data.buckets.every(b=>b.completedOrderValue===0)).to.eql(true); });
+    language: text/javascript
+order: 24000

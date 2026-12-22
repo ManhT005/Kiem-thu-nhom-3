@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/api/auth/login"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: '{"email":"phase2-admin@example.test","password":"Phase2Test!"}'
+scripts:
+  - type: beforeRequest
+    code: |-
+      pm.collectionVariables.set('voucherCode','P4-'+Date.now());
+      pm.collectionVariables.set('voucherStart',new Date(Date.now()-60000).toISOString());
+      pm.collectionVariables.set('voucherEnd',new Date(Date.now()+86400000).toISOString());
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 200',()=>pm.response.to.have.status(200));
+      pm.collectionVariables.set('adminToken',pm.response.json().token);
+order: 4000

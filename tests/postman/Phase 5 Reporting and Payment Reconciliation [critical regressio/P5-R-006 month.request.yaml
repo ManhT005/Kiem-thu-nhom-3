@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/api/admin/dashboard/revenue-chart?from=2091-01-01&to=2091-01-05&groupBy=month"
+method: GET
+headers:
+  Authorization: Bearer {{adminToken}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test("Envelope and code", () => { pm.expect(body.success).to.eql(true); pm.expect(body.code).to.be.a("string"); });
+      pm.test("Bucket total", () => pm.expect(body.data.buckets.reduce((sum,b)=>sum+b.completedOrderValue,0)).to.eql(7000));
+    language: text/javascript
+order: 23000

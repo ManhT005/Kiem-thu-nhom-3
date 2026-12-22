@@ -1,0 +1,30 @@
+$kind: http-request
+description: |-
+  Source case: TC145
+
+  Catalog case: INV-07
+
+  Test objective: Post phiếu nhập kho ghi nhận ledger tương ứng
+
+  Expected result: Post phiếu nhập kho ghi nhận ledger tương ứng; Kết quả: accept-or-return-data; Verify the requested response and the corresponding persisted state or returned data.
+
+  Role: staff
+
+  Fixture instructions: Create all records with this case ID as a prefix in the isolated *_test database; replace <fixture-...> with IDs recorded from setup.
+
+  The Postman assertions verify the generic HTTP outcome only. Also verify the stated data/state invariants manually or through the catalog runner.
+url: "{{baseUrl}}/api/inventory/movements"
+method: GET
+headers:
+  Authorization: Bearer {{staffToken}}
+scripts:
+  - type: afterResponse
+    code: |-
+      const status = pm.response.code;
+      let body;
+      try { body = pm.response.json(); } catch (_error) { body = undefined; }
+      pm.test("TC145: JSON API response", () => pm.expect(body).to.be.an("object"));
+      pm.test("TC145: expected successful response", () => pm.expect(status).to.be.within(200, 299));
+      if (body && Object.prototype.hasOwnProperty.call(body, "success")) pm.test("TC145: success contract", () => pm.expect(body.success).to.eql(true));
+    language: text/javascript
+order: 7000

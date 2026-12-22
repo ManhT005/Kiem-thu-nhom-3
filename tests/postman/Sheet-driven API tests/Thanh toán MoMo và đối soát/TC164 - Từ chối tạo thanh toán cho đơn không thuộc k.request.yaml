@@ -1,0 +1,41 @@
+$kind: http-request
+name: TC164 - Từ chối tạo thanh toán cho đơn không thuộc khách hàng hiện tại
+description: |-
+  Source case: TC164
+
+  Catalog case: PAY-03
+
+  Test objective: Từ chối tạo thanh toán cho đơn không thuộc khách hàng hiện tại
+
+  Expected result: Từ chối tạo thanh toán cho đơn không thuộc khách hàng hiện tại; Kết quả: từ chối-or-deny; Capture the contract response and confirm the protected record or resource did not change.
+
+  Role: customer
+
+  Fixture instructions: Create all records with this case ID as a prefix in the isolated *_test database; replace <fixture-...> with IDs recorded from setup.
+
+  The Postman assertions verify the generic HTTP outcome only. Also verify the stated data/state invariants manually or through the catalog runner.
+url: "{{baseUrl}}/api/payments/momo/create"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{userToken}}
+body:
+  type: json
+  content: |-
+    {
+      "orderId": "{{orderId}}",
+      "from": "<ISO-8601-start>",
+      "to": "<ISO-8601-end>",
+      "status": "ALL"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      const status = pm.response.code;
+      let body;
+      try { body = pm.response.json(); } catch (_error) { body = undefined; }
+      pm.test("TC164: JSON API response", () => pm.expect(body).to.be.an("object"));
+      pm.test("TC164: expected rejection", () => pm.expect(status >= 400 && status < 500 || (status >= 200 && status < 300 && body && (body.success === false || body.accepted === false))).to.eql(true));
+      if (body && Object.prototype.hasOwnProperty.call(body, "success")) pm.test("TC164: rejected contract", () => pm.expect(body.success).to.eql(false));
+    language: text/javascript
+order: 4000

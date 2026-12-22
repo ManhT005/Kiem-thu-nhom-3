@@ -1,0 +1,12 @@
+$kind: http-request
+name: Voucher cancellation stock/ledger reconciles
+url: "{{baseUrl}}/api/inventory/reconciliation?maSP=93003&maSize=92901"
+method: GET
+headers:
+  Authorization: Bearer {{adminToken}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 200',()=>pm.response.to.have.status(200));
+      pm.test('No inventory difference',()=>pm.expect(pm.response.json().data.items[0].difference).to.eql(0));
+order: 30000

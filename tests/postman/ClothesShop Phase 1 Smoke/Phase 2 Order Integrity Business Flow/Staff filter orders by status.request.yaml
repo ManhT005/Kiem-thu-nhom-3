@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{baseUrl}}/api/orders/admin/filter?trangThai=Ho%C3%A0n%20th%C3%A0nh&page=1&limit=10"
+method: GET
+headers:
+  Authorization: Bearer {{staffToken}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 200', () => pm.response.to.have.status(200));
+      pm.test('ORDER_LIST_SUCCESS code', () => pm.expect(pm.response.json().code).to.eql('ORDER_LIST_SUCCESS'));
+      pm.test('filter returns pagination', () => pm.expect(pm.response.json().data.pagination).to.exist);
+order: 29000

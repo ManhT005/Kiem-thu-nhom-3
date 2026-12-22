@@ -1,0 +1,11 @@
+$kind: http-request
+url: "{{baseUrl}}/api/orders/{{phase2OrderId}}/cancel"
+method: PUT
+headers:
+  Authorization: Bearer {{userAToken}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 409', () => pm.response.to.have.status(409));
+      pm.test('already cancelled code', () => pm.expect(pm.response.json().code).to.eql('ORDER_ALREADY_CANCELLED'));
+order: 15000

@@ -1,0 +1,29 @@
+$kind: http-request
+name: TC046 - Prevent product deletion from removing inventory movement history
+description: |-
+  Source case: TC046
+
+  Catalog case: PROD-23
+
+  Test objective: Prevent product deletion from removing inventory movement history
+
+  Expected result: Prevent product deletion from removing inventory movement history; Kết quả: từ chối-or-deny; Deletion bị từ chối while an inventory movement references the product; the product, movement rows, and image file được giữ nguyên.; Capture the contract response and confirm the protected record or resource did not change.
+
+  Role: guest
+
+  Fixture instructions: Create all records with this case ID as a prefix in the isolated *_test database; replace <fixture-...> with IDs recorded from setup.
+
+  The Postman assertions verify the generic HTTP outcome only. Also verify the stated data/state invariants manually or through the catalog runner.
+url: "{{baseUrl}}/api/products/{{productId}}"
+method: DELETE
+scripts:
+  - type: afterResponse
+    code: |-
+      const status = pm.response.code;
+      let body;
+      try { body = pm.response.json(); } catch (_error) { body = undefined; }
+      pm.test("TC046: JSON API response", () => pm.expect(body).to.be.an("object"));
+      pm.test("TC046: expected rejection", () => pm.expect(status >= 400 && status < 500 || (status >= 200 && status < 300 && body && (body.success === false || body.accepted === false))).to.eql(true));
+      if (body && Object.prototype.hasOwnProperty.call(body, "success")) pm.test("TC046: rejected contract", () => pm.expect(body.success).to.eql(false));
+    language: text/javascript
+order: 4000

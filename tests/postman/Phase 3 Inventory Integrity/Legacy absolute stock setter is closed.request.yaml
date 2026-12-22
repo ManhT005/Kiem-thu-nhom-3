@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/api/kho/93004"
+method: PUT
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{adminToken}}
+body:
+  type: text
+  content: '{"inventory":[{"maSize":92901,"soLuong":99}]}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 409', () => pm.response.to.have.status(409));
+      pm.test('Use documented adjustment',()=>pm.expect(pm.response.json().code).to.eql('INVENTORY_ADJUSTMENT_REQUIRED'));
+order: 18000

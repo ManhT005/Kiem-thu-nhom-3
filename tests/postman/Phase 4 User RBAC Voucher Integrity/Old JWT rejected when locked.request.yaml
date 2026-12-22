@@ -1,0 +1,11 @@
+$kind: http-request
+url: "{{baseUrl}}/api/cart"
+method: GET
+headers:
+  Authorization: Bearer {{userToken}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 403',()=>pm.response.to.have.status(403));
+      pm.test('Locked',()=>pm.expect(pm.response.json().code).to.eql('ACCOUNT_LOCKED'));
+order: 18000

@@ -1,0 +1,25 @@
+$kind: http-request
+url: "{{baseUrl}}/api/orders/create"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{userAToken}}
+body:
+  type: text
+  content: |-
+    {
+      "tenNguoiNhan": "Phase 2 Recipient",
+      "sdt": "0900000000",
+      "diaChiGiaoHang": "Test address",
+      "maPTTT": 92901,
+      "tongTien": 1,
+      "items": [{ "maSP": 93004, "maSize": 92901, "soLuongMua": 1, "gia": 1 }]
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 201', () => pm.response.to.have.status(201));
+      const order = pm.response.json().data;
+      pm.test('server price and pending status', () => { pm.expect(order.tongTien).to.eql(4000); pm.expect(order.trangThai).to.eql('Chờ xác nhận'); });
+      pm.collectionVariables.set('phase2OrderId', order.maDonHang);
+order: 5000

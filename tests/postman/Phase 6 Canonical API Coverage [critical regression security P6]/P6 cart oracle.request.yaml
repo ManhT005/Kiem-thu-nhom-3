@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/api/cart"
+method: GET
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{userToken}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      const body=pm.response.json();
+      pm.test("Response contract", () => { pm.expect(body.success).to.eql(true); pm.expect(body.code).to.be.a("string"); });
+      pm.test("Quantity persisted",()=>pm.expect(body.cart.find(i=>i.maSP===93003&&i.maSize===92901).soLuongMua).to.eql(2));
+    language: text/javascript
+order: 27000

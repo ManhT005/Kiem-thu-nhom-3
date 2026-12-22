@@ -1,0 +1,48 @@
+$kind: http-request
+name: TC121 - Checkout không trừ kho nếu ghi đơn hàng thất bại
+description: |-
+  Source case: TC121
+
+  Catalog case: ORDER-12
+
+  Test objective: Checkout không trừ kho nếu ghi đơn hàng thất bại
+
+  Expected result: Checkout không trừ kho nếu ghi đơn hàng thất bại; Kết quả: từ chối-or-deny; Capture the contract response and confirm the protected record or resource did not change.
+
+  Role: guest
+
+  Fixture instructions: Create all records with this case ID as a prefix in the isolated *_test database; replace <fixture-...> with IDs recorded from setup.
+
+  The Postman assertions verify the generic HTTP outcome only. Also verify the stated data/state invariants manually or through the catalog runner.
+url: "{{baseUrl}}/api/orders/create"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "maPTTT": "{{paymentMethodId}}",
+      "items": [
+        {
+          "maSP": "{{productId}}",
+          "maSize": "{{sizeId}}",
+          "soLuongMua": 1
+        }
+      ],
+      "idempotencyKey": "qa-ORDER-12-<uuid>",
+      "tenNguoiNhan": "QA Recipient",
+      "sdt": "0901234567",
+      "diaChiGiaoHang": "Synthetic address ORDER-12"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      const status = pm.response.code;
+      let body;
+      try { body = pm.response.json(); } catch (_error) { body = undefined; }
+      pm.test("TC121: JSON API response", () => pm.expect(body).to.be.an("object"));
+      pm.test("TC121: expected rejection", () => pm.expect(status >= 400 && status < 500 || (status >= 200 && status < 300 && body && (body.success === false || body.accepted === false))).to.eql(true));
+      if (body && Object.prototype.hasOwnProperty.call(body, "success")) pm.test("TC121: rejected contract", () => pm.expect(body.success).to.eql(false));
+    language: text/javascript
+order: 17000
